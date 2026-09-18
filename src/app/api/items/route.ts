@@ -11,6 +11,7 @@ const createItemSchema = z.object({
   price: z.string().or(z.number()).transform((val) => String(val)),
   description: z.string().optional(),
   packageId: z.string().uuid().optional().nullable(),
+  externalId: z.string().optional().nullable(),
 });
 
 export async function POST(request: NextRequest) {
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, sku, price, description, packageId } = parsed.data;
+    const { name, sku, price, description, packageId, externalId } = parsed.data;
 
     if (packageId) {
       const pkg = await db.query.packages.findFirst({
@@ -46,6 +47,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const existingItem = await db.query.items.findFirst({
+      where: and(eq(items.accountId, accountId), eq(items.sku, sku)),
+    });
+
+    if (existingItem) {
+      return NextResponse.json(
+        { error: "An item with this SKU already exists" },
+        { status: 409 }
+      );
+    }
+
     const [item] = await db
       .insert(items)
       .values({
@@ -55,6 +67,7 @@ export async function POST(request: NextRequest) {
         price,
         description: description || null,
         packageId: packageId || null,
+        externalId: externalId || null,
       })
       .returning();
 
