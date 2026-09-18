@@ -201,7 +201,7 @@ export default function ImportPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv"
+              accept=".csv,text/csv,text/plain,application/vnd.ms-excel"
               onChange={handleFileSelect}
               className="hidden"
               id="csv-upload"
