@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { InteractiveSheetPreview, SingleTagPreview } from "@/components/preview";
-import { TemplateSelector, ThemeSelector } from "@/components/preview";
+import { TemplateSelector, ThemeSelector, ColorPresetPicker } from "@/components/preview";
 import {
   getTemplate,
   getDefaultTemplate,
@@ -13,6 +13,8 @@ import {
   getDefaultTheme,
   DEFAULT_THEME_ID,
   type ThemeId,
+  type ColorPresetId,
+  getColorPreset,
 } from "@/lib/templates/themes";
 import { expandTagsByQuantity, generateThemedTagCellHTML, type TagData } from "@/lib/templates/html";
 
@@ -29,16 +31,26 @@ export function ProjectPreviewClient({
 }: ProjectPreviewClientProps) {
   const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
   const [themeId, setThemeId] = useState<ThemeId>(DEFAULT_THEME_ID);
+  const [colorPresetId, setColorPresetId] = useState<ColorPresetId>("default");
   const [viewMode, setViewMode] = useState<"sheet" | "single">("sheet");
 
   const template = getTemplate(templateId) ?? getDefaultTemplate();
   const theme = getTheme(themeId) ?? getDefaultTheme();
+  const colorPreset = getColorPreset(colorPresetId);
 
-  const expandedTags = useMemo(() => expandTagsByQuantity(tags), [tags]);
+  const tagsWithColors = useMemo(() => {
+    if (colorPresetId === "default") return tags;
+    return tags.map((tag) => ({
+      ...tag,
+      colors: colorPreset.colors,
+    }));
+  }, [tags, colorPresetId, colorPreset.colors]);
+
+  const expandedTags = useMemo(() => expandTagsByQuantity(tagsWithColors), [tagsWithColors]);
   const totalTagCount = expandedTags.length;
   const totalPages = Math.ceil(totalTagCount / template.tagsPerSheet);
 
-  const pdfUrl = `/api/projects/${projectId}/pdf?template=${templateId}&theme=${themeId}`;
+  const pdfUrl = `/api/projects/${projectId}/pdf?template=${templateId}&theme=${themeId}${colorPresetId !== "default" ? `&colorPreset=${colorPresetId}` : ""}`;
 
   return (
     <div className="space-y-6">
@@ -57,6 +69,22 @@ export function ProjectPreviewClient({
               onSelect={setThemeId}
               templateWidthIn={template.size.widthIn}
             />
+          </div>
+
+          <div className="w-40">
+            <div className="space-y-2">
+              <label className="block text-sm font-medium text-gray-700">
+                Color Preset
+              </label>
+              <ColorPresetPicker
+                selectedId={colorPresetId}
+                onSelect={setColorPresetId}
+                compact
+              />
+              <p className="text-xs text-gray-500">
+                Applied to all tags
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -93,6 +121,12 @@ export function ProjectPreviewClient({
                 <span className="font-medium text-gray-900">{template.size.widthIn}&quot; × {template.size.heightIn}&quot;</span>
                 {" · "}
                 <span className="text-gray-700">{theme.name}</span>
+                {colorPresetId !== "default" && (
+                  <>
+                    {" · "}
+                    <span className="text-gray-700">{colorPreset.name}</span>
+                  </>
+                )}
                 {" · "}
                 {template.grid.columns} × {template.grid.rows} = {template.tagsPerSheet} tags/sheet
               </div>
@@ -118,14 +152,14 @@ export function ProjectPreviewClient({
 
         {viewMode === "sheet" ? (
           <InteractiveSheetPreview
-            tags={tags}
+            tags={tagsWithColors}
             projectName={projectName}
             templateId={templateId}
             themeId={themeId}
           />
         ) : (
           <div className="flex flex-wrap gap-4">
-            {tags.map((tag, idx) => (
+            {tagsWithColors.map((tag, idx) => (
               <div key={idx} className="flex flex-col items-center gap-1">
                 <div
                   className="inline-block bg-white shadow-sm"
@@ -149,7 +183,8 @@ export function ProjectPreviewClient({
           target="_blank"
           className="text-blue-600 hover:underline mt-1 inline-block"
         >
-          Generate PDF with {template.name} + {theme.name} theme →
+          Generate PDF with {template.name} + {theme.name}
+          {colorPresetId !== "default" ? ` + ${colorPreset.name}` : ""} →
         </a>
       </div>
     </div>

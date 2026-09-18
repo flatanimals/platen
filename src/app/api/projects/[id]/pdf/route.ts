@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { projects, retails } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
-import { generatePDF, getTemplate, getTheme, DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID, type ThemeId } from "@/lib/pdf";
+import { generatePDF, getTemplate, getTheme, DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID, type ThemeId, type ColorPresetId, getColorPreset } from "@/lib/pdf";
 
 export async function GET(
   request: NextRequest,
@@ -20,6 +20,7 @@ export async function GET(
     const { searchParams } = new URL(request.url);
     const templateId = searchParams.get("template") ?? DEFAULT_TEMPLATE_ID;
     const themeId = (searchParams.get("theme") ?? DEFAULT_THEME_ID) as ThemeId;
+    const colorPresetId = (searchParams.get("colorPreset") ?? "default") as ColorPresetId;
 
     const template = getTemplate(templateId);
     if (!template) {
@@ -36,6 +37,8 @@ export async function GET(
         { status: 400 }
       );
     }
+
+    const colorPreset = getColorPreset(colorPresetId);
 
     const project = await db.query.projects.findFirst({
       where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),
@@ -98,12 +101,14 @@ export async function GET(
         package: packageName || undefined,
         description: packageName || pi.item.description,
         quantity: parseInt(pi.quantity, 10),
+        ...(colorPresetId !== "default" && { colors: colorPreset.colors }),
       };
     });
 
     const pdfBuffer = await generatePDF(items, project.name, { templateId, themeId });
 
-    const filename = `${project.name.replace(/[^a-z0-9]/gi, "_")}_${templateId}_${themeId}_tags.pdf`;
+    const colorSuffix = colorPresetId !== "default" ? `_${colorPresetId}` : "";
+    const filename = `${project.name.replace(/[^a-z0-9]/gi, "_")}_${templateId}_${themeId}${colorSuffix}_tags.pdf`;
 
     return new NextResponse(new Uint8Array(pdfBuffer), {
       status: 200,
