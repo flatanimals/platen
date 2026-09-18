@@ -49,38 +49,6 @@ export function ThemeSelector({
   );
 }
 
-export function ThemeSelectorCompact({
-  selectedId,
-  onSelect,
-  templateWidthIn,
-}: ThemeSelectorProps) {
-  const themes = getAllThemes();
-
-  const isSuitable = (theme: TagTheme) => {
-    if (!templateWidthIn || !theme.minRecommendedWidthIn) return true;
-    return templateWidthIn >= theme.minRecommendedWidthIn;
-  };
-
-  return (
-    <select
-      value={selectedId}
-      onChange={(e) => onSelect(e.target.value as ThemeId)}
-      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-    >
-      {themes.map((theme) => (
-        <option
-          key={theme.id}
-          value={theme.id}
-          disabled={!isSuitable(theme)}
-        >
-          {theme.name}
-          {!isSuitable(theme) ? ` (needs ${theme.minRecommendedWidthIn}"+)` : ""}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 export function ThemeGalleryPicker({
   selectedId,
   onSelect,

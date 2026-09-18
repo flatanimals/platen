@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   generateSheetHTML,
   generateThemedTagCellHTML,
@@ -17,8 +17,6 @@ import {
   type ThemeId,
   DEFAULT_THEME_ID,
 } from "@/lib/templates/themes";
-import { TemplateSelectorCompact } from "./TemplateSelector";
-import { ThemeSelectorCompact } from "./ThemeSelector";
 
 interface SheetPreviewProps {
   tags: TagData[];
@@ -205,26 +203,24 @@ export function SheetGridPreview({
 interface InteractiveSheetPreviewProps {
   tags: TagData[];
   projectName?: string;
-  initialTemplateId?: string;
-  initialThemeId?: ThemeId;
-  onTemplateChange?: (templateId: string) => void;
-  onThemeChange?: (themeId: ThemeId) => void;
+  templateId: string;
+  themeId: ThemeId;
 }
 
 export function InteractiveSheetPreview({
   tags,
   projectName = "Preview",
-  initialTemplateId = DEFAULT_TEMPLATE_ID,
-  initialThemeId = DEFAULT_THEME_ID,
-  onTemplateChange,
-  onThemeChange,
+  templateId,
+  themeId,
 }: InteractiveSheetPreviewProps) {
-  const [templateId, setTemplateId] = useState(initialTemplateId);
-  const [themeId, setThemeId] = useState<ThemeId>(initialThemeId);
   const [showGrid, setShowGrid] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
 
   const template = getTemplate(templateId) ?? getDefaultTemplate();
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [templateId]);
 
   const expandedTags = useMemo(() => expandTagsByQuantity(tags), [tags]);
 
@@ -235,31 +231,11 @@ export function InteractiveSheetPreview({
     currentPage * tagsPerSheet
   );
 
-  const handleTemplateChange = (id: string) => {
-    setTemplateId(id);
-    setCurrentPage(1);
-    onTemplateChange?.(id);
-  };
-
-  const handleThemeChange = (id: ThemeId) => {
-    setThemeId(id);
-    onThemeChange?.(id);
-  };
-
   const totalItemCount = tags.reduce((sum, t) => sum + (t.quantity ?? 1), 0);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
-        <TemplateSelectorCompact
-          selectedId={templateId}
-          onSelect={handleTemplateChange}
-        />
-        <ThemeSelectorCompact
-          selectedId={themeId}
-          onSelect={handleThemeChange}
-          templateWidthIn={template.size.widthIn}
-        />
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { InteractiveSheetPreview, SingleTagPreview } from "@/components/preview";
-import { TemplateSelector, ThemeSelector, ThemeGalleryPicker } from "@/components/preview";
+import { TemplateSelector, ThemeSelector } from "@/components/preview";
 import {
   getTemplate,
   getDefaultTemplate,
@@ -14,7 +14,7 @@ import {
   DEFAULT_THEME_ID,
   type ThemeId,
 } from "@/lib/templates/themes";
-import { generateThemedTagCellHTML, type TagData } from "@/lib/templates/html";
+import { expandTagsByQuantity, generateThemedTagCellHTML, type TagData } from "@/lib/templates/html";
 
 interface ProjectPreviewClientProps {
   tags: TagData[];
@@ -33,6 +33,10 @@ export function ProjectPreviewClient({
 
   const template = getTemplate(templateId) ?? getDefaultTemplate();
   const theme = getTheme(themeId) ?? getDefaultTheme();
+
+  const expandedTags = useMemo(() => expandTagsByQuantity(tags), [tags]);
+  const totalTagCount = expandedTags.length;
+  const totalPages = Math.ceil(totalTagCount / template.tagsPerSheet);
 
   const pdfUrl = `/api/projects/${projectId}/pdf?template=${templateId}&theme=${themeId}`;
 
@@ -83,7 +87,19 @@ export function ProjectPreviewClient({
             </div>
           </div>
 
-          <div className="ml-auto flex flex-col items-end gap-2">
+          <div className="ml-auto flex items-center gap-6">
+            <div className="text-right">
+              <div className="text-sm text-gray-500">
+                <span className="font-medium text-gray-900">{template.size.widthIn}&quot; × {template.size.heightIn}&quot;</span>
+                {" · "}
+                <span className="text-gray-700">{theme.name}</span>
+                {" · "}
+                {template.grid.columns} × {template.grid.rows} = {template.tagsPerSheet} tags/sheet
+              </div>
+              <div className="text-sm font-medium text-gray-700">
+                {totalTagCount} tag{totalTagCount !== 1 ? "s" : ""} · {totalPages} page{totalPages !== 1 ? "s" : ""}
+              </div>
+            </div>
             <a
               href={pdfUrl}
               target="_blank"
@@ -91,18 +107,6 @@ export function ProjectPreviewClient({
             >
               Generate PDF
             </a>
-            <div className="text-right">
-              <div className="text-sm">
-                <span className="font-medium">{template.size.widthIn}&quot;</span> ×{" "}
-                <span className="font-medium">{template.size.heightIn}&quot;</span>
-                {" · "}
-                <span className="text-gray-600">{theme.name}</span>
-              </div>
-              <div className="text-sm text-gray-500">
-                {template.grid.columns} × {template.grid.rows} ={" "}
-                {template.tagsPerSheet} tags/sheet
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -116,10 +120,8 @@ export function ProjectPreviewClient({
           <InteractiveSheetPreview
             tags={tags}
             projectName={projectName}
-            initialTemplateId={templateId}
-            initialThemeId={themeId}
-            onTemplateChange={setTemplateId}
-            onThemeChange={setThemeId}
+            templateId={templateId}
+            themeId={themeId}
           />
         ) : (
           <div className="flex flex-wrap gap-4">
