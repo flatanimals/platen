@@ -56,6 +56,12 @@ export default async function ProjectPage({
             Edit
           </Link>
           <Link
+            href={`/dashboard/projects/${project.id}/preview`}
+            className="px-4 py-2 text-blue-600 border border-blue-300 rounded-lg hover:bg-blue-50 transition-colors"
+          >
+            Preview
+          </Link>
+          <Link
             href={`/api/projects/${project.id}/pdf`}
             target="_blank"
             className="px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"

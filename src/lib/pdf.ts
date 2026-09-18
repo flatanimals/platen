@@ -1,4 +1,15 @@
 import { chromium, type Browser } from "playwright";
+import {
+  generateMultiPageHTML,
+  expandTagsByQuantity,
+  type TagData,
+} from "@/lib/templates/html";
+import {
+  getTemplate,
+  getDefaultTemplate,
+  DEFAULT_TEMPLATE_ID,
+  type ShelfTemplate,
+} from "@/lib/templates/registry";
 
 let browser: Browser | null = null;
 
@@ -11,170 +22,36 @@ async function getBrowser(): Promise<Browser> {
   return browser;
 }
 
-interface TagItem {
-  name: string;
-  sku: string;
-  price: string;
-  description?: string | null;
-}
-
-function generateTagsHTML(items: TagItem[], projectName: string): string {
-  const tags = items
-    .map(
-      (item) => `
-    <div class="tag">
-      <div class="tag-header">
-        <span class="sku">${escapeHtml(item.sku)}</span>
-      </div>
-      <div class="tag-name">${escapeHtml(item.name)}</div>
-      ${item.description ? `<div class="tag-description">${escapeHtml(item.description)}</div>` : ""}
-      <div class="tag-price">$${parseFloat(item.price).toFixed(2)}</div>
-    </div>
-  `
-    )
-    .join("");
-
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <title>${escapeHtml(projectName)} - Shelf Tags</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    
-    @page {
-      size: letter;
-      margin: 0.5in;
-    }
-    
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      font-size: 12pt;
-      line-height: 1.4;
-      color: #000;
-      background: #fff;
-    }
-    
-    .header {
-      text-align: center;
-      margin-bottom: 0.5in;
-      padding-bottom: 0.25in;
-      border-bottom: 2px solid #333;
-    }
-    
-    .header h1 {
-      font-size: 18pt;
-      font-weight: bold;
-      color: #333;
-    }
-    
-    .header p {
-      font-size: 10pt;
-      color: #666;
-      margin-top: 4pt;
-    }
-    
-    .tags-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.25in;
-    }
-    
-    .tag {
-      border: 2px solid #333;
-      border-radius: 8px;
-      padding: 0.2in;
-      break-inside: avoid;
-      page-break-inside: avoid;
-      background: #fff;
-      min-height: 1.5in;
-      display: flex;
-      flex-direction: column;
-    }
-    
-    .tag-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 0.1in;
-    }
-    
-    .sku {
-      font-size: 8pt;
-      color: #666;
-      font-family: monospace;
-    }
-    
-    .tag-name {
-      font-size: 14pt;
-      font-weight: bold;
-      color: #000;
-      margin-bottom: 0.05in;
-      flex-grow: 1;
-    }
-    
-    .tag-description {
-      font-size: 9pt;
-      color: #444;
-      margin-bottom: 0.1in;
-      line-height: 1.3;
-    }
-    
-    .tag-price {
-      font-size: 24pt;
-      font-weight: bold;
-      color: #c00;
-      text-align: right;
-      margin-top: auto;
-    }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <h1>${escapeHtml(projectName)}</h1>
-    <p>Generated on ${new Date().toLocaleDateString()}</p>
-  </div>
-  <div class="tags-grid">
-    ${tags}
-  </div>
-</body>
-</html>
-`;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+export interface GeneratePDFOptions {
+  templateId?: string;
 }
 
 export async function generatePDF(
-  items: TagItem[],
-  projectName: string
+  items: TagData[],
+  projectName: string,
+  options: GeneratePDFOptions = {}
 ): Promise<Buffer> {
+  const { templateId = DEFAULT_TEMPLATE_ID } = options;
+  const template = getTemplate(templateId) ?? getDefaultTemplate();
+
+  const expandedItems = expandTagsByQuantity(items);
+
   const browser = await getBrowser();
   const page = await browser.newPage();
 
   try {
-    const html = generateTagsHTML(items, projectName);
+    const html = generateMultiPageHTML(expandedItems, template, projectName);
     await page.setContent(html, { waitUntil: "networkidle" });
 
     const pdfBuffer = await page.pdf({
-      format: "Letter",
+      width: `${template.sheet.widthPt}pt`,
+      height: `${template.sheet.heightPt}pt`,
       printBackground: true,
       margin: {
-        top: "0.5in",
-        right: "0.5in",
-        bottom: "0.5in",
-        left: "0.5in",
+        top: "0",
+        right: "0",
+        bottom: "0",
+        left: "0",
       },
     });
 
@@ -183,3 +60,7 @@ export async function generatePDF(
     await page.close();
   }
 }
+
+export { type TagData } from "@/lib/templates/html";
+export { getTemplate, getDefaultTemplate, getAllTemplates, getTemplateIds, DEFAULT_TEMPLATE_ID } from "@/lib/templates/registry";
+export type { ShelfTemplate } from "@/lib/templates/registry";
