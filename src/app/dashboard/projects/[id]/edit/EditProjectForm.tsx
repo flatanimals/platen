@@ -3,12 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Project } from "@/db/schema";
+import type { Project, Customer } from "@/db/schema";
 
-export function EditProjectForm({ project }: { project: Project }) {
+interface EditProjectFormProps {
+  project: Project;
+  customers: Customer[];
+}
+
+export function EditProjectForm({ project, customers }: EditProjectFormProps) {
   const router = useRouter();
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description || "");
+  const [customerId, setCustomerId] = useState(project.customerId || "");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -21,7 +27,11 @@ export function EditProjectForm({ project }: { project: Project }) {
       const response = await fetch(`/api/projects/${project.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, description }),
+        body: JSON.stringify({
+          name,
+          description,
+          customerId: customerId || null,
+        }),
       });
 
       const data = await response.json();
@@ -41,7 +51,10 @@ export function EditProjectForm({ project }: { project: Project }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 space-y-4">
+    <form
+      onSubmit={handleSubmit}
+      className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 space-y-4"
+    >
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
           {error}
@@ -49,7 +62,10 @@ export function EditProjectForm({ project }: { project: Project }) {
       )}
 
       <div>
-        <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+        <label
+          htmlFor="name"
+          className="block text-sm font-medium text-gray-700 mb-1"
+        >
           Project Name *
         </label>
         <input
@@ -63,7 +79,36 @@ export function EditProjectForm({ project }: { project: Project }) {
       </div>
 
       <div>
-        <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">
+        <label
+          htmlFor="customer"
+          className="block text-sm font-medium text-gray-700 mb-1"
+        >
+          Account (retail door)
+        </label>
+        <select
+          id="customer"
+          value={customerId}
+          onChange={(e) => setCustomerId(e.target.value)}
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+        >
+          <option value="">No account (use catalog prices)</option>
+          {customers.map((customer) => (
+            <option key={customer.id} value={customer.id}>
+              {customer.name}
+              {customer.chain && ` (${customer.chain})`}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-gray-500">
+          Link to an account to use their door-specific prices for tags.
+        </p>
+      </div>
+
+      <div>
+        <label
+          htmlFor="description"
+          className="block text-sm font-medium text-gray-700 mb-1"
+        >
           Description
         </label>
         <textarea

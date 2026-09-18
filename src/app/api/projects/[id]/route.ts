@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { projects } from "@/db/schema";
+import { projects, customers } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 
 const updateProjectSchema = z.object({
   name: z.string().min(1).optional(),
-  description: z.string().optional(),
+  description: z.string().optional().nullable(),
+  customerId: z.string().uuid().optional().nullable(),
 });
 
 export async function PATCH(
@@ -31,10 +32,25 @@ export async function PATCH(
       );
     }
 
+    const { customerId, ...rest } = parsed.data;
+
+    if (customerId !== undefined && customerId !== null) {
+      const customer = await db.query.customers.findFirst({
+        where: and(
+          eq(customers.id, customerId),
+          eq(customers.accountId, accountId)
+        ),
+      });
+      if (!customer) {
+        return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+      }
+    }
+
     const [project] = await db
       .update(projects)
       .set({
-        ...parsed.data,
+        ...rest,
+        ...(customerId !== undefined && { customerId: customerId || null }),
         updatedAt: new Date(),
       })
       .where(and(eq(projects.id, params.id), eq(projects.accountId, accountId)))

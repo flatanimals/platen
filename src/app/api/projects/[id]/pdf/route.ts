@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { projects } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { projects, retails } from "@/db/schema";
+import { eq, and, inArray } from "drizzle-orm";
 import { generatePDF, getTemplate, DEFAULT_TEMPLATE_ID } from "@/lib/pdf";
 
 export async function GET(
@@ -33,9 +33,18 @@ export async function GET(
       with: {
         projectItems: {
           with: {
-            item: true,
+            item: {
+              with: {
+                package: {
+                  with: {
+                    brand: true,
+                  },
+                },
+              },
+            },
           },
         },
+        customer: true,
       },
     });
 
@@ -50,13 +59,36 @@ export async function GET(
       );
     }
 
-    const items = project.projectItems.map((pi) => ({
-      name: pi.item.name,
-      sku: pi.item.sku,
-      price: pi.item.price,
-      description: pi.item.description,
-      quantity: parseInt(pi.quantity, 10),
-    }));
+    let retailPriceMap: Record<string, string> = {};
+    if (project.customerId && project.projectItems.length > 0) {
+      const itemIds = project.projectItems.map((pi) => pi.itemId);
+      const customerRetails = await db.query.retails.findMany({
+        where: and(
+          eq(retails.customerId, project.customerId),
+          inArray(retails.itemId, itemIds)
+        ),
+      });
+      customerRetails.forEach((r) => {
+        retailPriceMap[r.itemId] = r.price;
+      });
+    }
+
+    const items = project.projectItems.map((pi) => {
+      const effectivePrice = retailPriceMap[pi.itemId] || pi.item.price;
+      const brandName = pi.item.package?.brand?.name;
+      const packageName = pi.item.package?.name;
+      const displayName = brandName
+        ? `${brandName} ${pi.item.name}`
+        : pi.item.name;
+
+      return {
+        name: displayName,
+        sku: pi.item.sku,
+        price: effectivePrice,
+        description: packageName || pi.item.description,
+        quantity: parseInt(pi.quantity, 10),
+      };
+    });
 
     const pdfBuffer = await generatePDF(items, project.name, { templateId });
 
