@@ -2,13 +2,19 @@
 
 import { useState } from "react";
 import { InteractiveSheetPreview, SingleTagPreview } from "@/components/preview";
-import { TemplateSelector } from "@/components/preview";
+import { TemplateSelector, ThemeSelector, ThemeGalleryPicker } from "@/components/preview";
 import {
   getTemplate,
   getDefaultTemplate,
   DEFAULT_TEMPLATE_ID,
 } from "@/lib/templates/registry";
-import type { TagData } from "@/lib/templates/html";
+import {
+  getTheme,
+  getDefaultTheme,
+  DEFAULT_THEME_ID,
+  type ThemeId,
+} from "@/lib/templates/themes";
+import { generateThemedTagCellHTML, type TagData } from "@/lib/templates/html";
 
 interface ProjectPreviewClientProps {
   tags: TagData[];
@@ -22,9 +28,13 @@ export function ProjectPreviewClient({
   projectId,
 }: ProjectPreviewClientProps) {
   const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
+  const [themeId, setThemeId] = useState<ThemeId>(DEFAULT_THEME_ID);
   const [viewMode, setViewMode] = useState<"sheet" | "single">("sheet");
 
   const template = getTemplate(templateId) ?? getDefaultTemplate();
+  const theme = getTheme(themeId) ?? getDefaultTheme();
+
+  const pdfUrl = `/api/projects/${projectId}/pdf?template=${templateId}&theme=${themeId}`;
 
   return (
     <div className="space-y-6">
@@ -34,6 +44,14 @@ export function ProjectPreviewClient({
             <TemplateSelector
               selectedId={templateId}
               onSelect={setTemplateId}
+            />
+          </div>
+
+          <div className="w-48">
+            <ThemeSelector
+              selectedId={themeId}
+              onSelect={setThemeId}
+              templateWidthIn={template.size.widthIn}
             />
           </div>
 
@@ -67,7 +85,7 @@ export function ProjectPreviewClient({
 
           <div className="ml-auto flex flex-col items-end gap-2">
             <a
-              href={`/api/projects/${projectId}/pdf?template=${templateId}`}
+              href={pdfUrl}
               target="_blank"
               className="px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
             >
@@ -77,6 +95,8 @@ export function ProjectPreviewClient({
               <div className="text-sm">
                 <span className="font-medium">{template.size.widthIn}&quot;</span> ×{" "}
                 <span className="font-medium">{template.size.heightIn}&quot;</span>
+                {" · "}
+                <span className="text-gray-600">{theme.name}</span>
               </div>
               <div className="text-sm text-gray-500">
                 {template.grid.columns} × {template.grid.rows} ={" "}
@@ -97,13 +117,20 @@ export function ProjectPreviewClient({
             tags={tags}
             projectName={projectName}
             initialTemplateId={templateId}
+            initialThemeId={themeId}
             onTemplateChange={setTemplateId}
+            onThemeChange={setThemeId}
           />
         ) : (
           <div className="flex flex-wrap gap-4">
             {tags.map((tag, idx) => (
               <div key={idx} className="flex flex-col items-center gap-1">
-                <SingleTagPreview tag={tag} template={template} />
+                <div
+                  className="inline-block bg-white shadow-sm"
+                  dangerouslySetInnerHTML={{
+                    __html: generateThemedTagCellHTML(tag, template, themeId),
+                  }}
+                />
                 <span className="text-xs text-gray-500">{tag.sku}</span>
               </div>
             ))}
@@ -116,11 +143,11 @@ export function ProjectPreviewClient({
         templates as PDF generation. What you see here matches what will print.
         <br />
         <a
-          href={`/api/projects/${projectId}/pdf?template=${templateId}`}
+          href={pdfUrl}
           target="_blank"
           className="text-blue-600 hover:underline mt-1 inline-block"
         >
-          Generate PDF with {template.name} →
+          Generate PDF with {template.name} + {theme.name} theme →
         </a>
       </div>
     </div>

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   generateSheetHTML,
-  generateTagCellHTML,
+  generateThemedTagCellHTML,
   expandTagsByQuantity,
   type TagData,
 } from "@/lib/templates/html";
@@ -13,11 +13,17 @@ import {
   DEFAULT_TEMPLATE_ID,
   type ShelfTemplate,
 } from "@/lib/templates/registry";
+import {
+  type ThemeId,
+  DEFAULT_THEME_ID,
+} from "@/lib/templates/themes";
 import { TemplateSelectorCompact } from "./TemplateSelector";
+import { ThemeSelectorCompact } from "./ThemeSelector";
 
 interface SheetPreviewProps {
   tags: TagData[];
   templateId?: string;
+  themeId?: ThemeId;
   projectName?: string;
   showGrid?: boolean;
   pageNumber?: number;
@@ -28,6 +34,7 @@ interface SheetPreviewProps {
 export function SheetPreview({
   tags,
   templateId,
+  themeId,
   projectName = "Preview",
   showGrid = true,
   pageNumber,
@@ -44,8 +51,9 @@ export function SheetPreview({
       showGrid,
       pageNumber,
       totalPages,
+      themeId,
     });
-  }, [tags, template, projectName, showGrid, pageNumber, totalPages]);
+  }, [tags, template, projectName, showGrid, pageNumber, totalPages, themeId]);
 
   if (!template) {
     return <div className="text-red-500">Template not found</div>;
@@ -86,6 +94,7 @@ export function SheetPreview({
 interface SheetGridPreviewProps {
   tags: TagData[];
   template: ShelfTemplate;
+  themeId?: ThemeId;
   showGrid?: boolean;
   scale?: number;
 }
@@ -93,6 +102,7 @@ interface SheetGridPreviewProps {
 export function SheetGridPreview({
   tags,
   template,
+  themeId = DEFAULT_THEME_ID,
   showGrid = true,
   scale = 0.75,
 }: SheetGridPreviewProps) {
@@ -162,7 +172,7 @@ export function SheetGridPreview({
               <div
                 key={idx}
                 dangerouslySetInnerHTML={{
-                  __html: generateTagCellHTML(tag, template),
+                  __html: generateThemedTagCellHTML(tag, template, themeId),
                 }}
               />
             ))}
@@ -196,16 +206,21 @@ interface InteractiveSheetPreviewProps {
   tags: TagData[];
   projectName?: string;
   initialTemplateId?: string;
+  initialThemeId?: ThemeId;
   onTemplateChange?: (templateId: string) => void;
+  onThemeChange?: (themeId: ThemeId) => void;
 }
 
 export function InteractiveSheetPreview({
   tags,
   projectName = "Preview",
   initialTemplateId = DEFAULT_TEMPLATE_ID,
+  initialThemeId = DEFAULT_THEME_ID,
   onTemplateChange,
+  onThemeChange,
 }: InteractiveSheetPreviewProps) {
   const [templateId, setTemplateId] = useState(initialTemplateId);
+  const [themeId, setThemeId] = useState<ThemeId>(initialThemeId);
   const [showGrid, setShowGrid] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -226,6 +241,11 @@ export function InteractiveSheetPreview({
     onTemplateChange?.(id);
   };
 
+  const handleThemeChange = (id: ThemeId) => {
+    setThemeId(id);
+    onThemeChange?.(id);
+  };
+
   const totalItemCount = tags.reduce((sum, t) => sum + (t.quantity ?? 1), 0);
 
   return (
@@ -234,6 +254,11 @@ export function InteractiveSheetPreview({
         <TemplateSelectorCompact
           selectedId={templateId}
           onSelect={handleTemplateChange}
+        />
+        <ThemeSelectorCompact
+          selectedId={themeId}
+          onSelect={handleThemeChange}
+          templateWidthIn={template.size.widthIn}
         />
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -253,6 +278,7 @@ export function InteractiveSheetPreview({
       <SheetGridPreview
         tags={pageTags}
         template={template}
+        themeId={themeId}
         showGrid={showGrid}
       />
 

@@ -73,7 +73,7 @@ Use case: Medium-small items, standard grocery shelf.
 | Rows           | 6            |
 | **Tags/Sheet** | **18**       |
 
-Use case: Standard retail shelf tag. **TagCaddy default** format.
+Use case: Standard retail shelf tag. **Platen default** format.
 
 **Margin math**: 792pt - (3 × 216pt) = 792pt - 648pt = 144pt → 72pt left + 72pt right
 

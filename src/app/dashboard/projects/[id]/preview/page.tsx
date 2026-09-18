@@ -66,6 +66,8 @@ export default async function ProjectPreviewPage({
       name: displayName,
       sku: pi.item.sku,
       price: effectivePrice,
+      brand: brandName || undefined,
+      package: packageName || undefined,
       description: packageName || pi.item.description,
       quantity: parseInt(pi.quantity, 10),
     };

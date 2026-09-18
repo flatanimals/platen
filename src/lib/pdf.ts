@@ -10,6 +10,14 @@ import {
   DEFAULT_TEMPLATE_ID,
   type ShelfTemplate,
 } from "@/lib/templates/registry";
+import {
+  type ThemeId,
+  DEFAULT_THEME_ID,
+  getTheme,
+  getDefaultTheme,
+  getAllThemes,
+  getThemeIds,
+} from "@/lib/templates/themes";
 
 let browser: Browser | null = null;
 
@@ -24,6 +32,7 @@ async function getBrowser(): Promise<Browser> {
 
 export interface GeneratePDFOptions {
   templateId?: string;
+  themeId?: ThemeId;
 }
 
 export async function generatePDF(
@@ -31,7 +40,7 @@ export async function generatePDF(
   projectName: string,
   options: GeneratePDFOptions = {}
 ): Promise<Buffer> {
-  const { templateId = DEFAULT_TEMPLATE_ID } = options;
+  const { templateId = DEFAULT_TEMPLATE_ID, themeId = DEFAULT_THEME_ID } = options;
   const template = getTemplate(templateId) ?? getDefaultTemplate();
 
   const expandedItems = expandTagsByQuantity(items);
@@ -40,7 +49,7 @@ export async function generatePDF(
   const page = await browser.newPage();
 
   try {
-    const html = generateMultiPageHTML(expandedItems, template, projectName);
+    const html = generateMultiPageHTML(expandedItems, template, projectName, { themeId });
     await page.setContent(html, { waitUntil: "networkidle" });
 
     const pdfBuffer = await page.pdf({
@@ -64,3 +73,16 @@ export async function generatePDF(
 export { type TagData } from "@/lib/templates/html";
 export { getTemplate, getDefaultTemplate, getAllTemplates, getTemplateIds, DEFAULT_TEMPLATE_ID } from "@/lib/templates/registry";
 export type { ShelfTemplate } from "@/lib/templates/registry";
+export {
+  type ThemeId,
+  DEFAULT_THEME_ID,
+  getTheme,
+  getDefaultTheme,
+  getAllThemes,
+  getThemeIds,
+  type ColorPresetId,
+  getColorPreset,
+  getAllColorPresets,
+  getImageFallbackConfig,
+} from "@/lib/templates/themes";
+export type { TagTheme, TagColorTokens, ColorPreset, ImageFallbackConfig } from "@/lib/templates/themes";

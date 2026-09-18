@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { projects, retails } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
-import { generatePDF, getTemplate, DEFAULT_TEMPLATE_ID } from "@/lib/pdf";
+import { generatePDF, getTemplate, getTheme, DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID, type ThemeId } from "@/lib/pdf";
 
 export async function GET(
   request: NextRequest,
@@ -19,11 +19,20 @@ export async function GET(
 
     const { searchParams } = new URL(request.url);
     const templateId = searchParams.get("template") ?? DEFAULT_TEMPLATE_ID;
+    const themeId = (searchParams.get("theme") ?? DEFAULT_THEME_ID) as ThemeId;
 
     const template = getTemplate(templateId);
     if (!template) {
       return NextResponse.json(
         { error: `Invalid template: ${templateId}` },
+        { status: 400 }
+      );
+    }
+
+    const theme = getTheme(themeId);
+    if (!theme) {
+      return NextResponse.json(
+        { error: `Invalid theme: ${themeId}` },
         { status: 400 }
       );
     }
@@ -85,14 +94,16 @@ export async function GET(
         name: displayName,
         sku: pi.item.sku,
         price: effectivePrice,
+        brand: brandName || undefined,
+        package: packageName || undefined,
         description: packageName || pi.item.description,
         quantity: parseInt(pi.quantity, 10),
       };
     });
 
-    const pdfBuffer = await generatePDF(items, project.name, { templateId });
+    const pdfBuffer = await generatePDF(items, project.name, { templateId, themeId });
 
-    const filename = `${project.name.replace(/[^a-z0-9]/gi, "_")}_${templateId}_tags.pdf`;
+    const filename = `${project.name.replace(/[^a-z0-9]/gi, "_")}_${templateId}_${themeId}_tags.pdf`;
 
     return new NextResponse(new Uint8Array(pdfBuffer), {
       status: 200,
