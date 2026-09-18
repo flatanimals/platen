@@ -9,6 +9,7 @@ const navItems = [
   { href: "/dashboard/brands", label: "Brands" },
   { href: "/dashboard/items", label: "Items" },
   { href: "/dashboard/projects", label: "Projects" },
+  { href: "/dashboard/import", label: "Import" },
 ];
 
 export function Nav({ userName }: { userName?: string | null }) {
