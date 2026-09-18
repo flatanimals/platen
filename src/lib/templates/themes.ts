@@ -267,11 +267,11 @@ export const COLOR_PRESETS: Record<ColorPresetId, ColorPreset> = {
   "cooler-ink": {
     id: "cooler-ink",
     name: "Cooler Ink",
-    description: "Blue tones for cooler/refrigerated section",
+    description: "Dark plate tones for cooler door displays",
     colors: {
-      background: "#eff6ff",
-      foreground: "#1e3a5f",
-      accent: "#2563eb",
+      background: "#1e293b",
+      foreground: "#f1f5f9",
+      accent: "#38bdf8",
     },
   },
   clearance: {
