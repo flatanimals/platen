@@ -73,5 +73,16 @@ export async function generatePDF(
 export { type TagData } from "@/lib/templates/html";
 export { getTemplate, getDefaultTemplate, getAllTemplates, getTemplateIds, DEFAULT_TEMPLATE_ID } from "@/lib/templates/registry";
 export type { ShelfTemplate } from "@/lib/templates/registry";
-export { type ThemeId, DEFAULT_THEME_ID, getTheme, getDefaultTheme, getAllThemes, getThemeIds } from "@/lib/templates/themes";
-export type { TagTheme, TagColorTokens } from "@/lib/templates/themes";
+export {
+  type ThemeId,
+  DEFAULT_THEME_ID,
+  getTheme,
+  getDefaultTheme,
+  getAllThemes,
+  getThemeIds,
+  type ColorPresetId,
+  getColorPreset,
+  getAllColorPresets,
+  getImageFallbackConfig,
+} from "@/lib/templates/themes";
+export type { TagTheme, TagColorTokens, ColorPreset, ImageFallbackConfig } from "@/lib/templates/themes";

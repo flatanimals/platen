@@ -215,3 +215,133 @@ export function mergeColors(
     accent: overrides?.accent ?? defaults.accent,
   };
 }
+
+/**
+ * Per-tag color presets for common use cases.
+ * These are extension points for quick color application at the tag level.
+ * Use with tag.colors to override theme defaults per-tag.
+ */
+export type ColorPresetId =
+  | "default"
+  | "promo-yellow"
+  | "sale-red"
+  | "cooler-ink"
+  | "clearance"
+  | "new-item"
+  | "organic";
+
+export interface ColorPreset {
+  id: ColorPresetId;
+  name: string;
+  description: string;
+  colors: TagColorTokens;
+}
+
+export const COLOR_PRESETS: Record<ColorPresetId, ColorPreset> = {
+  default: {
+    id: "default",
+    name: "Default",
+    description: "Use theme default colors",
+    colors: DEFAULT_COLORS,
+  },
+  "promo-yellow": {
+    id: "promo-yellow",
+    name: "Promo Yellow",
+    description: "Yellow background for promotional items",
+    colors: {
+      background: "#fef3c7",
+      foreground: "#000000",
+      accent: "#d97706",
+    },
+  },
+  "sale-red": {
+    id: "sale-red",
+    name: "Sale Red",
+    description: "Red accent for sale items",
+    colors: {
+      background: "#fef2f2",
+      foreground: "#000000",
+      accent: "#dc2626",
+    },
+  },
+  "cooler-ink": {
+    id: "cooler-ink",
+    name: "Cooler Ink",
+    description: "Blue tones for cooler/refrigerated section",
+    colors: {
+      background: "#eff6ff",
+      foreground: "#1e3a5f",
+      accent: "#2563eb",
+    },
+  },
+  clearance: {
+    id: "clearance",
+    name: "Clearance",
+    description: "Orange/red for clearance items",
+    colors: {
+      background: "#fff7ed",
+      foreground: "#000000",
+      accent: "#ea580c",
+    },
+  },
+  "new-item": {
+    id: "new-item",
+    name: "New Item",
+    description: "Green highlight for new products",
+    colors: {
+      background: "#f0fdf4",
+      foreground: "#000000",
+      accent: "#16a34a",
+    },
+  },
+  organic: {
+    id: "organic",
+    name: "Organic",
+    description: "Earth tones for organic products",
+    colors: {
+      background: "#fefce8",
+      foreground: "#365314",
+      accent: "#65a30d",
+    },
+  },
+};
+
+export function getColorPreset(id: ColorPresetId): ColorPreset {
+  return COLOR_PRESETS[id] ?? COLOR_PRESETS.default;
+}
+
+export function getAllColorPresets(): ColorPreset[] {
+  return Object.values(COLOR_PRESETS);
+}
+
+/**
+ * Image missing fallback configuration.
+ * Extension point for customizing fallback behavior when tag.imageUrl is missing.
+ */
+export interface ImageFallbackConfig {
+  showPlaceholder: boolean;
+  placeholderText: string;
+  placeholderBackground: string;
+  placeholderTextColor: string;
+}
+
+export const DEFAULT_IMAGE_FALLBACK: ImageFallbackConfig = {
+  showPlaceholder: true,
+  placeholderText: "No image",
+  placeholderBackground: "#f3f4f6",
+  placeholderTextColor: "#9ca3af",
+};
+
+export const PHOTO_PLATE_IMAGE_FALLBACK: ImageFallbackConfig = {
+  showPlaceholder: true,
+  placeholderText: "No product image",
+  placeholderBackground: "linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%)",
+  placeholderTextColor: "#9ca3af",
+};
+
+export function getImageFallbackConfig(themeId: ThemeId): ImageFallbackConfig {
+  if (themeId === "photo-plate") {
+    return PHOTO_PLATE_IMAGE_FALLBACK;
+  }
+  return DEFAULT_IMAGE_FALLBACK;
+}

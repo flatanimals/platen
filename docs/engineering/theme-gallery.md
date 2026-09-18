@@ -58,6 +58,52 @@ interface TagColorTokens {
 
 Apply at **tag (line) grain**, not only project grain — gallery explicitly wants specials/sales denoted tag-by-tag.
 
+## Color Presets (Extension Points)
+
+Pre-defined color presets for common retail use cases. These provide quick color application hooks:
+
+| Preset ID | Name | Use Case |
+|-----------|------|----------|
+| `default` | Default | Use theme default colors |
+| `promo-yellow` | Promo Yellow | Yellow background for promotional items |
+| `sale-red` | Sale Red | Red accent for sale items |
+| `cooler-ink` | Cooler Ink | Blue tones for cooler/refrigerated section |
+| `clearance` | Clearance | Orange/red for clearance items |
+| `new-item` | New Item | Green highlight for new products |
+| `organic` | Organic | Earth tones for organic products |
+
+### Using Color Presets
+
+```ts
+import { getColorPreset, type ColorPresetId } from "@/lib/templates/themes";
+
+// Get preset colors
+const saleColors = getColorPreset("sale-red");
+
+// Apply to tag
+const tag: TagData = {
+  name: "Product Name",
+  sku: "SKU-001",
+  price: "9.99",
+  colors: saleColors.colors,  // Apply preset colors to this tag
+};
+```
+
+### UI Components
+
+- `ColorPresetPicker` - Full picker with color swatches
+- `ColorSwatchPreview` - Compact swatch preview for lists
+
+```tsx
+import { ColorPresetPicker } from "@/components/preview";
+
+<ColorPresetPicker
+  selectedId={colorPresetId}
+  onSelect={setColorPresetId}
+  compact={false}  // or true for dropdown
+/>
+```
+
 ## Image Themes
 
 Two themes require images (`image-strip`, `photo-plate`). When `imageUrl` is missing:
@@ -65,6 +111,21 @@ Two themes require images (`image-strip`, `photo-plate`). When `imageUrl` is mis
 - Graceful fallback displays a placeholder with "No image" or "No product image" text
 - The tag remains fully usable with brand/package/price visible
 - No broken image icons or layout collapse
+
+### Image Fallback Configuration (Extension Point)
+
+Fallback behavior is configurable per-theme:
+
+```ts
+interface ImageFallbackConfig {
+  showPlaceholder: boolean;
+  placeholderText: string;
+  placeholderBackground: string;
+  placeholderTextColor: string;
+}
+```
+
+Use `getImageFallbackConfig(themeId)` to get the appropriate fallback config for a theme.
 
 ## Width Recommendations
 
