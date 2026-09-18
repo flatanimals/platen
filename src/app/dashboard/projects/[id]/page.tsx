@@ -157,17 +157,17 @@ export default async function ProjectPage({
                 No items in this project yet. Add items from the list.
               </div>
             ) : (
-              <div className="p-4 space-y-3">
+              <div className="divide-y divide-gray-200">
                 {project.projectItems.map((projectItem) => {
                   const catalogPrice = parseFloat(projectItem.item.price).toFixed(2);
                   const retailPrice = retailPriceMap[projectItem.itemId];
                   const hasRetailPrice = !!retailPrice;
                   const hasCustomer = !!project.customer;
-                  
+
                   return (
                     <div
                       key={projectItem.id}
-                      className="flex items-center justify-between px-4 py-3 bg-white border border-gray-200 rounded-lg"
+                      className="px-6 py-4 flex items-center"
                     >
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-gray-900">
@@ -177,40 +177,38 @@ export default async function ProjectPage({
                           SKU: {projectItem.item.sku}
                         </p>
                       </div>
-                      <div className="flex items-center gap-4 ml-4">
-                        <div className="text-right">
-                          {hasRetailPrice ? (
-                            <>
-                              <p>
-                                <span className="font-bold text-green-600">
-                                  ${parseFloat(retailPrice).toFixed(2)}
-                                </span>
-                                <span className="text-green-500 ml-1">account</span>
-                              </p>
-                              <p className="text-sm text-gray-500">
-                                catalog: ${catalogPrice}
-                              </p>
-                            </>
-                          ) : hasCustomer ? (
-                            <>
-                              <p>
-                                <span className="font-bold text-amber-600">
-                                  ${catalogPrice}
-                                </span>
-                                <span className="text-amber-500 ml-1">catalog fallback</span>
-                              </p>
-                            </>
-                          ) : (
+                      <div className="text-right mr-4">
+                        {hasRetailPrice ? (
+                          <>
+                            <p>
+                              <span className="font-bold text-green-600">
+                                ${parseFloat(retailPrice).toFixed(2)}
+                              </span>
+                              <span className="text-green-500 ml-1">account</span>
+                            </p>
                             <p className="text-sm text-gray-500">
                               catalog: ${catalogPrice}
                             </p>
-                          )}
-                        </div>
-                        <RemoveItemButton
-                          projectId={project.id}
-                          projectItemId={projectItem.id}
-                        />
+                          </>
+                        ) : hasCustomer ? (
+                          <>
+                            <p>
+                              <span className="font-bold text-amber-600">
+                                ${catalogPrice}
+                              </span>
+                              <span className="text-amber-500 ml-1">catalog fallback</span>
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-gray-900">
+                            ${catalogPrice}
+                          </p>
+                        )}
                       </div>
+                      <RemoveItemButton
+                        projectId={project.id}
+                        projectItemId={projectItem.id}
+                      />
                     </div>
                   );
                 })}
