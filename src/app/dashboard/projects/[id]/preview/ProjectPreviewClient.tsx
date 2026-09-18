@@ -65,15 +65,23 @@ export function ProjectPreviewClient({
             </div>
           </div>
 
-          <div className="ml-auto text-right">
-            <div className="text-sm text-gray-500">Template Info</div>
-            <div className="text-sm">
-              <span className="font-medium">{template.size.widthIn}&quot;</span> ×{" "}
-              <span className="font-medium">{template.size.heightIn}&quot;</span>
-            </div>
-            <div className="text-sm text-gray-500">
-              {template.grid.columns} × {template.grid.rows} ={" "}
-              {template.tagsPerSheet} tags/sheet
+          <div className="ml-auto flex flex-col items-end gap-2">
+            <a
+              href={`/api/projects/${projectId}/pdf?template=${templateId}`}
+              target="_blank"
+              className="px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
+            >
+              Generate PDF
+            </a>
+            <div className="text-right">
+              <div className="text-sm">
+                <span className="font-medium">{template.size.widthIn}&quot;</span> ×{" "}
+                <span className="font-medium">{template.size.heightIn}&quot;</span>
+              </div>
+              <div className="text-sm text-gray-500">
+                {template.grid.columns} × {template.grid.rows} ={" "}
+                {template.tagsPerSheet} tags/sheet
+              </div>
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   generateSheetHTML,
   generateTagCellHTML,
+  expandTagsByQuantity,
   type TagData,
 } from "@/lib/templates/html";
 import {
@@ -96,13 +97,14 @@ export function SheetGridPreview({
   scale = 0.75,
 }: SheetGridPreviewProps) {
   const { sheet, grid, size, tagsPerSheet } = template;
+  const { margins } = sheet;
 
   const displayTags = tags.slice(0, tagsPerSheet);
 
   const sheetWidthPx = sheet.widthPt * (96 / 72);
   const sheetHeightPx = sheet.heightPt * (96 / 72);
-  const marginPx = sheet.marginPt * (96 / 72);
-  const gapPx = grid.gapPt * (96 / 72);
+  const marginLeftPx = margins.leftPt * (96 / 72);
+  const marginTopPx = margins.topPt * (96 / 72);
   const cellWidthPx = size.widthPt * (96 / 72);
   const cellHeightPx = size.heightPt * (96 / 72);
 
@@ -132,15 +134,15 @@ export function SheetGridPreview({
             <div
               style={{
                 position: "absolute",
-                top: marginPx,
-                left: marginPx,
-                right: marginPx,
-                bottom: marginPx,
+                top: marginTopPx,
+                left: marginLeftPx,
+                width: cellWidthPx * grid.columns,
+                height: cellHeightPx * grid.rows,
                 backgroundImage: `
                   linear-gradient(to right, #e5e7eb 1px, transparent 1px),
                   linear-gradient(to bottom, #e5e7eb 1px, transparent 1px)
                 `,
-                backgroundSize: `${cellWidthPx + gapPx}px ${cellHeightPx + gapPx}px`,
+                backgroundSize: `${cellWidthPx}px ${cellHeightPx}px`,
                 pointerEvents: "none",
               }}
             />
@@ -148,12 +150,12 @@ export function SheetGridPreview({
           <div
             style={{
               position: "absolute",
-              top: marginPx,
-              left: marginPx,
+              top: marginTopPx,
+              left: marginLeftPx,
               display: "grid",
               gridTemplateColumns: `repeat(${grid.columns}, ${cellWidthPx}px)`,
               gridTemplateRows: `repeat(${grid.rows}, ${cellHeightPx}px)`,
-              gap: `${gapPx}px`,
+              gap: 0,
             }}
           >
             {displayTags.map((tag, idx) => (
@@ -173,7 +175,6 @@ export function SheetGridPreview({
                   width: cellWidthPx,
                   height: cellHeightPx,
                   border: "1px dashed #d1d5db",
-                  borderRadius: "4px",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -209,9 +210,12 @@ export function InteractiveSheetPreview({
   const [currentPage, setCurrentPage] = useState(1);
 
   const template = getTemplate(templateId) ?? getDefaultTemplate();
+
+  const expandedTags = useMemo(() => expandTagsByQuantity(tags), [tags]);
+
   const tagsPerSheet = template.tagsPerSheet;
-  const totalPages = Math.ceil(tags.length / tagsPerSheet);
-  const pageTags = tags.slice(
+  const totalPages = Math.ceil(expandedTags.length / tagsPerSheet);
+  const pageTags = expandedTags.slice(
     (currentPage - 1) * tagsPerSheet,
     currentPage * tagsPerSheet
   );
@@ -221,6 +225,8 @@ export function InteractiveSheetPreview({
     setCurrentPage(1);
     onTemplateChange?.(id);
   };
+
+  const totalItemCount = tags.reduce((sum, t) => sum + (t.quantity ?? 1), 0);
 
   return (
     <div className="space-y-4">
@@ -239,7 +245,7 @@ export function InteractiveSheetPreview({
           Show grid
         </label>
         <span className="text-sm text-gray-500">
-          {tags.length} tag{tags.length !== 1 ? "s" : ""} · {totalPages} page
+          {totalItemCount} tag{totalItemCount !== 1 ? "s" : ""} · {totalPages} page
           {totalPages !== 1 ? "s" : ""}
         </span>
       </div>
@@ -273,4 +279,9 @@ export function InteractiveSheetPreview({
       )}
     </div>
   );
+}
+
+export function useTemplateId(initialId: string = DEFAULT_TEMPLATE_ID) {
+  const [templateId, setTemplateId] = useState(initialId);
+  return { templateId, setTemplateId };
 }

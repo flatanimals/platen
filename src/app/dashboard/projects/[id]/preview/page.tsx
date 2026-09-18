@@ -53,21 +53,12 @@ export default async function ProjectPreviewPage({
           </div>
           <h1 className="text-2xl font-bold text-gray-900">Tag Preview</h1>
         </div>
-        <div className="flex gap-3">
-          <Link
-            href={`/dashboard/projects/${project.id}`}
-            className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            Back to Project
-          </Link>
-          <Link
-            href={`/api/projects/${project.id}/pdf`}
-            target="_blank"
-            className="px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
-          >
-            Generate PDF
-          </Link>
-        </div>
+        <Link
+          href={`/dashboard/projects/${project.id}`}
+          className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+        >
+          Back to Project
+        </Link>
       </div>
 
       {tags.length === 0 ? (

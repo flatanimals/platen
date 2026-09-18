@@ -1,6 +1,7 @@
 import { chromium, type Browser } from "playwright";
 import {
   generateMultiPageHTML,
+  expandTagsByQuantity,
   type TagData,
 } from "@/lib/templates/html";
 import {
@@ -33,11 +34,13 @@ export async function generatePDF(
   const { templateId = DEFAULT_TEMPLATE_ID } = options;
   const template = getTemplate(templateId) ?? getDefaultTemplate();
 
+  const expandedItems = expandTagsByQuantity(items);
+
   const browser = await getBrowser();
   const page = await browser.newPage();
 
   try {
-    const html = generateMultiPageHTML(items, template, projectName);
+    const html = generateMultiPageHTML(expandedItems, template, projectName);
     await page.setContent(html, { waitUntil: "networkidle" });
 
     const pdfBuffer = await page.pdf({

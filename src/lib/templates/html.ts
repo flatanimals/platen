@@ -3,6 +3,11 @@
  *
  * These templates are used for both in-browser preview and PDF generation
  * to ensure visual fidelity between preview and print.
+ *
+ * Key specs:
+ * - Gap between cells: 0 (edge-to-edge)
+ * - Price color: #000 (black ink)
+ * - Price font size: 30-36pt range (brand spec)
  */
 
 import type { ShelfTemplate } from "./registry";
@@ -27,12 +32,13 @@ function escapeHtml(text: string): string {
 export function generateTagCellHTML(tag: TagData, template: ShelfTemplate): string {
   const { size } = template;
 
+  const priceFontSize = size.widthPt >= 360 ? "36pt" : size.widthPt >= 216 ? "32pt" : size.widthPt >= 180 ? "30pt" : "28pt";
+
   return `
     <div class="tag-cell" style="
       width: ${size.widthPt}pt;
       height: ${size.heightPt}pt;
       border: 1px solid #333;
-      border-radius: 4pt;
       padding: 4pt 6pt;
       box-sizing: border-box;
       display: flex;
@@ -43,7 +49,7 @@ export function generateTagCellHTML(tag: TagData, template: ShelfTemplate): stri
     ">
       <div class="tag-header" style="
         display: flex;
-        justify-content: space-between;
+        justify-content: flex-start;
         align-items: flex-start;
         margin-bottom: 2pt;
       ">
@@ -52,10 +58,6 @@ export function generateTagCellHTML(tag: TagData, template: ShelfTemplate): stri
           color: #666;
           font-family: monospace;
         ">${escapeHtml(tag.sku)}</span>
-        ${tag.quantity && tag.quantity > 1 ? `<span class="tag-qty" style="
-          font-size: 6pt;
-          color: #666;
-        ">×${tag.quantity}</span>` : ""}
       </div>
       <div class="tag-name" style="
         font-size: ${size.widthPt >= 216 ? "10pt" : size.widthPt >= 180 ? "9pt" : "8pt"};
@@ -76,14 +78,25 @@ export function generateTagCellHTML(tag: TagData, template: ShelfTemplate): stri
         white-space: nowrap;
       ">${escapeHtml(tag.description)}</div>` : ""}
       <div class="tag-price" style="
-        font-size: ${size.widthPt >= 216 ? "16pt" : size.widthPt >= 180 ? "14pt" : "12pt"};
+        font-size: ${priceFontSize};
         font-weight: bold;
-        color: #c00;
+        color: #000;
         text-align: right;
         line-height: 1;
       ">$${parseFloat(tag.price).toFixed(2)}</div>
     </div>
   `;
+}
+
+export function expandTagsByQuantity(tags: TagData[]): TagData[] {
+  const expanded: TagData[] = [];
+  for (const tag of tags) {
+    const qty = tag.quantity ?? 1;
+    for (let i = 0; i < qty; i++) {
+      expanded.push({ ...tag, quantity: 1 });
+    }
+  }
+  return expanded;
 }
 
 export function generateSheetHTML(
@@ -94,6 +107,7 @@ export function generateSheetHTML(
 ): string {
   const { sheet, grid, size } = template;
   const { showGrid = false, pageNumber, totalPages } = options;
+  const { margins } = sheet;
 
   const tagCells = tags
     .map((tag) => generateTagCellHTML(tag, template))
@@ -104,8 +118,8 @@ export function generateSheetHTML(
       background-image:
         linear-gradient(to right, #e5e7eb 1px, transparent 1px),
         linear-gradient(to bottom, #e5e7eb 1px, transparent 1px);
-      background-size: ${size.widthPt + grid.gapPt}pt ${size.heightPt + grid.gapPt}pt;
-      background-position: ${sheet.marginPt}pt ${sheet.marginPt}pt;
+      background-size: ${size.widthPt}pt ${size.heightPt}pt;
+      background-position: ${margins.leftPt}pt ${margins.topPt}pt;
     `
     : "";
 
@@ -141,7 +155,10 @@ export function generateSheetHTML(
     .sheet {
       width: ${sheet.widthPt}pt;
       height: ${sheet.heightPt}pt;
-      padding: ${sheet.marginPt}pt;
+      padding-top: ${margins.topPt}pt;
+      padding-bottom: ${margins.bottomPt}pt;
+      padding-left: ${margins.leftPt}pt;
+      padding-right: ${margins.rightPt}pt;
       box-sizing: border-box;
       position: relative;
     }
@@ -150,7 +167,7 @@ export function generateSheetHTML(
       display: grid;
       grid-template-columns: repeat(${grid.columns}, ${size.widthPt}pt);
       grid-template-rows: repeat(${grid.rows}, ${size.heightPt}pt);
-      gap: ${grid.gapPt}pt;
+      gap: 0;
       justify-content: start;
       align-content: start;
     }
@@ -158,7 +175,7 @@ export function generateSheetHTML(
     .page-info {
       position: absolute;
       bottom: 12pt;
-      right: ${sheet.marginPt}pt;
+      right: ${margins.rightPt}pt;
       font-size: 8pt;
       color: #999;
     }
