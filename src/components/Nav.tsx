@@ -6,6 +6,7 @@ import { signOut } from "next-auth/react";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard/brands", label: "Brands" },
   { href: "/dashboard/items", label: "Items" },
   { href: "/dashboard/projects", label: "Projects" },
 ];

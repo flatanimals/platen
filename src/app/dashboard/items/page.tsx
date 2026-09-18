@@ -12,6 +12,13 @@ export default async function ItemsPage() {
   const allItems = await db.query.items.findMany({
     where: eq(items.accountId, accountId),
     orderBy: [desc(items.createdAt)],
+    with: {
+      package: {
+        with: {
+          brand: true,
+        },
+      },
+    },
   });
 
   return (
@@ -45,6 +52,9 @@ export default async function ItemsPage() {
                   Name
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Brand / Package
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   SKU
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -64,6 +74,25 @@ export default async function ItemsPage() {
                       <div className="text-sm text-gray-500 truncate max-w-xs">
                         {item.description}
                       </div>
+                    )}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    {item.package ? (
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">
+                          {item.package.brand.name}
+                        </div>
+                        <div className="text-sm text-gray-500">
+                          {item.package.name}
+                          {item.package.size && item.package.unit && (
+                            <span className="text-gray-400">
+                              {" "}({item.package.size} {item.package.unit})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-sm text-gray-400">Not assigned</span>
                     )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
