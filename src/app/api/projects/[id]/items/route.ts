@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { projectItems, projects, items } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-const addItemSchema = z.object({
-  itemId: z.string().uuid(),
+const addItemsSchema = z.object({
+  itemId: z.string().uuid().optional(),
+  itemIds: z.array(z.string().uuid()).optional(),
+  quantity: z.number().int().min(1).max(9999).optional().default(1),
+}).refine((data) => data.itemId || (data.itemIds && data.itemIds.length > 0), {
+  message: "Either itemId or itemIds must be provided",
 });
 
 export async function POST(
@@ -21,7 +25,6 @@ export async function POST(
 
     const accountId = (session.user as any).accountId;
 
-    // Verify project belongs to account
     const project = await db.query.projects.findFirst({
       where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),
     });
@@ -31,7 +34,7 @@ export async function POST(
     }
 
     const body = await request.json();
-    const parsed = addItemSchema.safeParse(body);
+    const parsed = addItemsSchema.safeParse(body);
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -40,24 +43,38 @@ export async function POST(
       );
     }
 
-    // Verify item belongs to account
-    const item = await db.query.items.findFirst({
-      where: and(eq(items.id, parsed.data.itemId), eq(items.accountId, accountId)),
+    const itemIdsToAdd = parsed.data.itemIds ?? [parsed.data.itemId!];
+    const quantity = parsed.data.quantity;
+
+    const validItems = await db.query.items.findMany({
+      where: and(
+        inArray(items.id, itemIdsToAdd),
+        eq(items.accountId, accountId)
+      ),
     });
 
-    if (!item) {
-      return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    if (validItems.length === 0) {
+      return NextResponse.json({ error: "No valid items found" }, { status: 404 });
     }
 
-    const [projectItem] = await db
+    const validItemIds = validItems.map((item) => item.id);
+
+    const insertedItems = await db
       .insert(projectItems)
-      .values({
-        projectId: params.id,
-        itemId: parsed.data.itemId,
-      })
+      .values(
+        validItemIds.map((itemId) => ({
+          projectId: params.id,
+          itemId,
+          quantity: String(quantity),
+        }))
+      )
       .returning();
 
-    return NextResponse.json({ success: true, projectItem });
+    return NextResponse.json({
+      success: true,
+      projectItems: insertedItems,
+      addedCount: insertedItems.length,
+    });
   } catch (error) {
     console.error("Add project item error:", error);
     return NextResponse.json(
