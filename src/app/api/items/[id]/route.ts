@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { items } from "@/db/schema";
+import { items, packages } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 
@@ -10,6 +10,7 @@ const updateItemSchema = z.object({
   sku: z.string().min(1).optional(),
   price: z.string().or(z.number()).transform((val) => String(val)).optional(),
   description: z.string().optional(),
+  packageId: z.string().uuid().optional().nullable(),
 });
 
 export async function PATCH(
@@ -31,6 +32,22 @@ export async function PATCH(
         { error: "Invalid input", details: parsed.error.flatten() },
         { status: 400 }
       );
+    }
+
+    if (parsed.data.packageId) {
+      const pkg = await db.query.packages.findFirst({
+        where: and(
+          eq(packages.id, parsed.data.packageId),
+          eq(packages.accountId, accountId)
+        ),
+      });
+
+      if (!pkg) {
+        return NextResponse.json(
+          { error: "Package not found or unauthorized" },
+          { status: 404 }
+        );
+      }
     }
 
     const [item] = await db

@@ -41,67 +41,167 @@ async function seed() {
 
   console.log("✓ Created user:", user.email);
 
-  // Create sample grocery items
+  // Create brands
+  const brandData = [
+    {
+      name: "Organic Valley",
+      description: "Premium organic dairy products",
+      manufacturerName: "Organic Valley Cooperative",
+    },
+    {
+      name: "Nature's Best",
+      description: "Fresh produce and natural foods",
+      manufacturerName: "Nature's Best Foods Inc.",
+    },
+    {
+      name: "Artisan Bakery",
+      description: "Hand-crafted baked goods",
+      manufacturerName: null,
+    },
+  ];
+
+  const brands = await db
+    .insert(schema.brands)
+    .values(brandData.map((brand) => ({ ...brand, accountId: account.id })))
+    .returning();
+
+  console.log(`✓ Created ${brands.length} brands`);
+
+  // Create packages for each brand
+  const packagesData = [
+    // Organic Valley packages
+    {
+      brandId: brands[0].id,
+      name: "Gallon",
+      size: "1",
+      unit: "gal",
+      description: "1 gallon container",
+    },
+    {
+      brandId: brands[0].id,
+      name: "Half Gallon",
+      size: "0.5",
+      unit: "gal",
+      description: "Half gallon container",
+    },
+    {
+      brandId: brands[0].id,
+      name: "Dozen Eggs",
+      size: "12",
+      unit: "ct",
+      description: "Carton of 12 eggs",
+    },
+    // Nature's Best packages
+    {
+      brandId: brands[1].id,
+      name: "Bunch",
+      size: "1",
+      unit: "bunch",
+      description: "Fresh produce bunch",
+    },
+    {
+      brandId: brands[1].id,
+      name: "5oz Container",
+      size: "5",
+      unit: "oz",
+      description: "Small container",
+    },
+    {
+      brandId: brands[1].id,
+      name: "Per Pound",
+      size: "1",
+      unit: "lb",
+      description: "Sold by the pound",
+    },
+    // Artisan Bakery packages
+    {
+      brandId: brands[2].id,
+      name: "Single Loaf",
+      size: "1",
+      unit: "loaf",
+      description: "Single artisan loaf",
+    },
+  ];
+
+  const packages = await db
+    .insert(schema.packages)
+    .values(packagesData.map((pkg) => ({ ...pkg, accountId: account.id })))
+    .returning();
+
+  console.log(`✓ Created ${packages.length} packages`);
+
+  // Create sample grocery items linked to packages
   const groceryItems = [
     {
-      name: "Organic Bananas",
+      name: "Organic Whole Milk",
       sku: "PROD-001",
-      price: "1.49",
-      description: "Fresh organic bananas, sold by the pound",
-    },
-    {
-      name: "Whole Milk",
-      sku: "PROD-002",
       price: "4.99",
-      description: "1 gallon whole milk",
+      description: "Fresh organic whole milk",
+      packageId: packages[0].id, // Gallon
     },
     {
-      name: "Sourdough Bread",
-      sku: "PROD-003",
-      price: "5.99",
-      description: "Fresh baked artisan sourdough loaf",
+      name: "Organic 2% Milk",
+      sku: "PROD-002",
+      price: "3.49",
+      description: "Fresh organic 2% milk",
+      packageId: packages[1].id, // Half Gallon
     },
     {
       name: "Free Range Eggs",
-      sku: "PROD-004",
+      sku: "PROD-003",
       price: "6.49",
       description: "Dozen large free range eggs",
+      packageId: packages[2].id, // Dozen Eggs
     },
     {
-      name: "Organic Avocados",
-      sku: "PROD-005",
-      price: "2.99",
-      description: "Ripe organic Hass avocados",
-    },
-    {
-      name: "Greek Yogurt",
-      sku: "PROD-006",
-      price: "5.49",
-      description: "32 oz plain Greek yogurt",
-    },
-    {
-      name: "Chicken Breast",
-      sku: "PROD-007",
-      price: "8.99",
-      description: "Boneless skinless chicken breast per lb",
+      name: "Organic Bananas",
+      sku: "PROD-004",
+      price: "1.49",
+      description: "Fresh organic bananas",
+      packageId: packages[3].id, // Bunch
     },
     {
       name: "Baby Spinach",
-      sku: "PROD-008",
+      sku: "PROD-005",
       price: "4.49",
-      description: "5 oz container organic baby spinach",
+      description: "Organic baby spinach",
+      packageId: packages[4].id, // 5oz Container
+    },
+    {
+      name: "Chicken Breast",
+      sku: "PROD-006",
+      price: "8.99",
+      description: "Boneless skinless chicken breast",
+      packageId: packages[5].id, // Per Pound
+    },
+    {
+      name: "Sourdough Bread",
+      sku: "PROD-007",
+      price: "5.99",
+      description: "Fresh baked artisan sourdough loaf",
+      packageId: packages[6].id, // Single Loaf
+    },
+    // Items without packages (legacy/unassigned)
+    {
+      name: "Greek Yogurt",
+      sku: "PROD-008",
+      price: "5.49",
+      description: "32 oz plain Greek yogurt",
+      packageId: null,
     },
     {
       name: "Cheddar Cheese",
       sku: "PROD-009",
       price: "7.99",
       description: "8 oz sharp cheddar cheese block",
+      packageId: null,
     },
     {
       name: "Orange Juice",
       sku: "PROD-010",
       price: "6.99",
       description: "64 oz fresh squeezed orange juice",
+      packageId: null,
     },
   ];
 
@@ -110,7 +210,7 @@ async function seed() {
     .values(groceryItems.map((item) => ({ ...item, accountId: account.id })))
     .returning();
 
-  console.log(`✓ Created ${items.length} items`);
+  console.log(`✓ Created ${items.length} items (${items.filter(i => i.packageId).length} with packages)`);
 
   // Create a sample project
   const [project] = await db

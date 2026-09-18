@@ -4,13 +4,34 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Item } from "@/db/schema";
+import { PackageSelector } from "@/components/PackageSelector";
 
-export function EditItemForm({ item }: { item: Item }) {
+interface Brand {
+  id: string;
+  name: string;
+}
+
+interface Package {
+  id: string;
+  name: string;
+  size: string | null;
+  unit: string | null;
+  brandId: string;
+}
+
+interface EditItemFormProps {
+  item: Item;
+  brands: Brand[];
+  packages: Package[];
+}
+
+export function EditItemForm({ item, brands, packages }: EditItemFormProps) {
   const router = useRouter();
   const [name, setName] = useState(item.name);
   const [sku, setSku] = useState(item.sku);
   const [price, setPrice] = useState(item.price);
   const [description, setDescription] = useState(item.description || "");
+  const [packageId, setPackageId] = useState<string | null>(item.packageId);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -23,7 +44,7 @@ export function EditItemForm({ item }: { item: Item }) {
       const response = await fetch(`/api/items/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, sku, price, description }),
+        body: JSON.stringify({ name, sku, price, description, packageId }),
       });
 
       const data = await response.json();
@@ -104,6 +125,16 @@ export function EditItemForm({ item }: { item: Item }) {
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"
+        />
+      </div>
+
+      <div className="border-t border-gray-200 pt-4">
+        <h3 className="text-sm font-medium text-gray-700 mb-3">Catalog</h3>
+        <PackageSelector
+          brands={brands}
+          packages={packages}
+          selectedPackageId={packageId}
+          onChange={setPackageId}
         />
       </div>
 

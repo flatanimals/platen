@@ -21,11 +21,41 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const brands = pgTable("brands", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  manufacturerName: text("manufacturer_name"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const packages = pgTable("packages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  brandId: uuid("brand_id")
+    .notNull()
+    .references(() => brands.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  size: text("size"),
+  unit: text("unit"),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export const items = pgTable("items", {
   id: uuid("id").primaryKey().defaultRandom(),
   accountId: uuid("account_id")
     .notNull()
     .references(() => accounts.id, { onDelete: "cascade" }),
+  packageId: uuid("package_id")
+    .references(() => packages.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   sku: text("sku").notNull(),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
@@ -60,8 +90,30 @@ export const projectItems = pgTable("project_items", {
 // Relations
 export const accountsRelations = relations(accounts, ({ many }) => ({
   users: many(users),
+  brands: many(brands),
+  packages: many(packages),
   items: many(items),
   projects: many(projects),
+}));
+
+export const brandsRelations = relations(brands, ({ one, many }) => ({
+  account: one(accounts, {
+    fields: [brands.accountId],
+    references: [accounts.id],
+  }),
+  packages: many(packages),
+}));
+
+export const packagesRelations = relations(packages, ({ one, many }) => ({
+  account: one(accounts, {
+    fields: [packages.accountId],
+    references: [accounts.id],
+  }),
+  brand: one(brands, {
+    fields: [packages.brandId],
+    references: [brands.id],
+  }),
+  items: many(items),
 }));
 
 export const usersRelations = relations(users, ({ one }) => ({
@@ -75,6 +127,10 @@ export const itemsRelations = relations(items, ({ one, many }) => ({
   account: one(accounts, {
     fields: [items.accountId],
     references: [accounts.id],
+  }),
+  package: one(packages, {
+    fields: [items.packageId],
+    references: [packages.id],
   }),
   projectItems: many(projectItems),
 }));
@@ -103,6 +159,10 @@ export type Account = typeof accounts.$inferSelect;
 export type NewAccount = typeof accounts.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+export type Brand = typeof brands.$inferSelect;
+export type NewBrand = typeof brands.$inferInsert;
+export type Package = typeof packages.$inferSelect;
+export type NewPackage = typeof packages.$inferInsert;
 export type Item = typeof items.$inferSelect;
 export type NewItem = typeof items.$inferInsert;
 export type Project = typeof projects.$inferSelect;

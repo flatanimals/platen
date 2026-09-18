@@ -5,9 +5,29 @@ SMB-first multi-tenant SaaS for retail shelf tags and POS print materials.
 ## Features
 
 - **Multi-tenant accounts** - Each business gets their own isolated account
+- **Catalog hierarchy** - Organize products with Brands → Packages → Items structure
 - **Items catalog** - Manage products with name, SKU, price, and description
 - **Projects** - Create tag projects and attach items from your catalog
 - **PDF generation** - Generate print-ready shelf tags from any project
+
+## Catalog Hierarchy
+
+Platen uses a retail-style catalog organization:
+
+```
+Brand (account-scoped)
+├── name, description, manufacturerName (optional)
+└── Packages (belong to a brand)
+    ├── name, size, unit, description
+    └── Items (optionally linked to a package)
+        └── name, sku, price, description
+```
+
+- **Brands** represent product lines (e.g., "Organic Valley", "Nature's Best")
+- **Packages** define product configurations under a brand (e.g., "Gallon", "6-Pack", "Family Size")  
+- **Items** are the actual products that can optionally be linked to a package
+
+This structure supports cascading selection in the UI: first choose a brand, then a package for that brand.
 
 ## Tech Stack
 
@@ -172,9 +192,28 @@ users
 ├── is_owner
 └── timestamps
 
+brands
+├── id (uuid)
+├── account_id → accounts
+├── name
+├── description
+├── manufacturer_name
+└── timestamps
+
+packages
+├── id (uuid)
+├── account_id → accounts
+├── brand_id → brands
+├── name
+├── size
+├── unit
+├── description
+└── timestamps
+
 items
 ├── id (uuid)
 ├── account_id → accounts
+├── package_id → packages (optional)
 ├── name
 ├── sku
 ├── price (decimal)

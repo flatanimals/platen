@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { items } from "@/db/schema";
+import { items, packages } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 
 const createItemSchema = z.object({
@@ -9,6 +10,7 @@ const createItemSchema = z.object({
   sku: z.string().min(1),
   price: z.string().or(z.number()).transform((val) => String(val)),
   description: z.string().optional(),
+  packageId: z.string().uuid().optional().nullable(),
 });
 
 export async function POST(request: NextRequest) {
@@ -29,7 +31,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, sku, price, description } = parsed.data;
+    const { name, sku, price, description, packageId } = parsed.data;
+
+    if (packageId) {
+      const pkg = await db.query.packages.findFirst({
+        where: and(eq(packages.id, packageId), eq(packages.accountId, accountId)),
+      });
+
+      if (!pkg) {
+        return NextResponse.json(
+          { error: "Package not found or unauthorized" },
+          { status: 404 }
+        );
+      }
+    }
 
     const [item] = await db
       .insert(items)
@@ -39,6 +54,7 @@ export async function POST(request: NextRequest) {
         sku,
         price,
         description: description || null,
+        packageId: packageId || null,
       })
       .returning();
 
@@ -63,6 +79,13 @@ export async function GET() {
 
     const allItems = await db.query.items.findMany({
       where: (items, { eq }) => eq(items.accountId, accountId),
+      with: {
+        package: {
+          with: {
+            brand: true,
+          },
+        },
+      },
     });
 
     return NextResponse.json({ items: allItems });
