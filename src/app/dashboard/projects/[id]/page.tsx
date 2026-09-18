@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { projects, items } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { projects, items, retails } from "@/db/schema";
+import { eq, and, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { AddItemForm } from "./AddItemForm";
@@ -23,8 +23,23 @@ export default async function ProjectPage({
           item: true,
         },
       },
+      customer: true,
     },
   });
+
+  let retailPriceMap: Record<string, string> = {};
+  if (project?.customerId && project.projectItems.length > 0) {
+    const itemIds = project.projectItems.map((pi) => pi.itemId);
+    const customerRetails = await db.query.retails.findMany({
+      where: and(
+        eq(retails.customerId, project.customerId),
+        inArray(retails.itemId, itemIds)
+      ),
+    });
+    customerRetails.forEach((r) => {
+      retailPriceMap[r.itemId] = r.price;
+    });
+  }
 
   if (!project) {
     notFound();
@@ -46,6 +61,37 @@ export default async function ProjectPage({
           <h1 className="text-2xl font-bold text-gray-900">{project.name}</h1>
           {project.description && (
             <p className="text-gray-600 mt-1">{project.description}</p>
+          )}
+          {project.customer && (
+            <div className="mt-2">
+              <Link
+                href={`/dashboard/customers/${project.customer.id}`}
+                className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 hover:bg-green-200"
+              >
+                <svg
+                  className="w-4 h-4 mr-1"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                  />
+                </svg>
+                {project.customer.name}
+                {project.customer.chain && (
+                  <span className="ml-1 text-green-600">
+                    ({project.customer.chain})
+                  </span>
+                )}
+              </Link>
+              <span className="ml-2 text-xs text-gray-500">
+                Using customer retail prices
+              </span>
+            </div>
           )}
         </div>
         <div className="flex gap-3">
@@ -93,7 +139,19 @@ export default async function ProjectPage({
                         {projectItem.item.name}
                       </p>
                       <p className="text-sm text-gray-500">
-                        SKU: {projectItem.item.sku} · ${parseFloat(projectItem.item.price).toFixed(2)}
+                        SKU: {projectItem.item.sku} ·{" "}
+                        {retailPriceMap[projectItem.itemId] ? (
+                          <>
+                            <span className="text-green-600 font-medium">
+                              ${parseFloat(retailPriceMap[projectItem.itemId]).toFixed(2)}
+                            </span>
+                            <span className="text-gray-400 ml-1">
+                              (catalog: ${parseFloat(projectItem.item.price).toFixed(2)})
+                            </span>
+                          </>
+                        ) : (
+                          <span>${parseFloat(projectItem.item.price).toFixed(2)}</span>
+                        )}
                       </p>
                     </div>
                     <RemoveItemButton

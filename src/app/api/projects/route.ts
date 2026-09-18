@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { projects } from "@/db/schema";
+import { projects, customers } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 
 const createProjectSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
+  customerId: z.string().uuid().optional().nullable(),
 });
 
 export async function POST(request: NextRequest) {
@@ -27,7 +29,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, description } = parsed.data;
+    const { name, description, customerId } = parsed.data;
+
+    if (customerId) {
+      const customer = await db.query.customers.findFirst({
+        where: and(
+          eq(customers.id, customerId),
+          eq(customers.accountId, accountId)
+        ),
+      });
+      if (!customer) {
+        return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+      }
+    }
 
     const [project] = await db
       .insert(projects)
@@ -35,6 +49,7 @@ export async function POST(request: NextRequest) {
         accountId,
         name,
         description: description || null,
+        customerId: customerId || null,
       })
       .returning();
 
@@ -61,6 +76,7 @@ export async function GET() {
       where: (projects, { eq }) => eq(projects.accountId, accountId),
       with: {
         projectItems: true,
+        customer: true,
       },
     });
 

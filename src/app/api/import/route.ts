@@ -20,6 +20,7 @@ const rowSchema = z.object({
   item_name: z.string().optional().default(""),
   item_sku: z.string().optional().default(""),
   item_price: z.string().optional().default(""),
+  item_upc: z.string().optional().default(""),
   item_description: z.string().optional().default(""),
   item_external_id: z.string().optional().default(""),
 });
@@ -383,6 +384,7 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
           .set({
             name: raw.item_name.trim(),
             price: raw.item_price.trim(),
+            upc: raw.item_upc.trim() || null,
             description: raw.item_description.trim() || null,
             externalId: raw.item_external_id.trim() || null,
             packageId: packageId,
@@ -398,6 +400,7 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
             name: raw.item_name.trim(),
             sku: raw.item_sku.trim(),
             price: raw.item_price.trim(),
+            upc: raw.item_upc.trim() || null,
             description: raw.item_description.trim() || null,
             externalId: raw.item_external_id.trim() || null,
             packageId: packageId,

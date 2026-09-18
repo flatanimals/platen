@@ -1,5 +1,5 @@
 import { pgTable, text, timestamp, uuid, decimal, boolean, uniqueIndex, index } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -60,6 +60,7 @@ export const items = pgTable("items", {
   sku: text("sku").notNull(),
   externalId: text("external_id"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  upc: text("upc"),
   description: text("description"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -68,11 +69,51 @@ export const items = pgTable("items", {
   externalIdIdx: index("items_external_id_idx").on(table.externalId),
 }));
 
+export const customers = pgTable("customers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  chain: text("chain"),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  zip: text("zip"),
+  externalId: text("external_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  accountExternalIdIdx: uniqueIndex("customers_account_external_id_idx")
+    .on(table.accountId, table.externalId)
+    .where(sql`external_id IS NOT NULL`),
+}));
+
+export const retails = pgTable("retails", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id")
+    .notNull()
+    .references(() => items.id, { onDelete: "cascade" }),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  customerItemUnique: uniqueIndex("retails_customer_item_unique").on(table.customerId, table.itemId),
+}));
+
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
   accountId: uuid("account_id")
     .notNull()
     .references(() => accounts.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id")
+    .references(() => customers.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   description: text("description"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -98,6 +139,8 @@ export const accountsRelations = relations(accounts, ({ many }) => ({
   packages: many(packages),
   items: many(items),
   projects: many(projects),
+  customers: many(customers),
+  retails: many(retails),
 }));
 
 export const brandsRelations = relations(brands, ({ one, many }) => ({
@@ -137,12 +180,41 @@ export const itemsRelations = relations(items, ({ one, many }) => ({
     references: [packages.id],
   }),
   projectItems: many(projectItems),
+  retails: many(retails),
+}));
+
+export const customersRelations = relations(customers, ({ one, many }) => ({
+  account: one(accounts, {
+    fields: [customers.accountId],
+    references: [accounts.id],
+  }),
+  projects: many(projects),
+  retails: many(retails),
+}));
+
+export const retailsRelations = relations(retails, ({ one }) => ({
+  account: one(accounts, {
+    fields: [retails.accountId],
+    references: [accounts.id],
+  }),
+  customer: one(customers, {
+    fields: [retails.customerId],
+    references: [customers.id],
+  }),
+  item: one(items, {
+    fields: [retails.itemId],
+    references: [items.id],
+  }),
 }));
 
 export const projectsRelations = relations(projects, ({ one, many }) => ({
   account: one(accounts, {
     fields: [projects.accountId],
     references: [accounts.id],
+  }),
+  customer: one(customers, {
+    fields: [projects.customerId],
+    references: [customers.id],
   }),
   projectItems: many(projectItems),
 }));
@@ -169,6 +241,10 @@ export type Package = typeof packages.$inferSelect;
 export type NewPackage = typeof packages.$inferInsert;
 export type Item = typeof items.$inferSelect;
 export type NewItem = typeof items.$inferInsert;
+export type Customer = typeof customers.$inferSelect;
+export type NewCustomer = typeof customers.$inferInsert;
+export type Retail = typeof retails.$inferSelect;
+export type NewRetail = typeof retails.$inferInsert;
 export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type ProjectItem = typeof projectItems.$inferSelect;

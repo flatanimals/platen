@@ -1,0 +1,44 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { db } from "@/db";
+import { retails } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const accountId = (session.user as any).accountId;
+
+    const existingRetail = await db.query.retails.findFirst({
+      where: and(
+        eq(retails.id, params.id),
+        eq(retails.accountId, accountId)
+      ),
+    });
+
+    if (!existingRetail) {
+      return NextResponse.json({ error: "Retail price not found" }, { status: 404 });
+    }
+
+    await db
+      .delete(retails)
+      .where(
+        and(eq(retails.id, params.id), eq(retails.accountId, accountId))
+      );
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Delete retail error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+}
