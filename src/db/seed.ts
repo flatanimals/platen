@@ -150,13 +150,13 @@ async function seed() {
 
   console.log(`✓ Created ${packages.length} packages`);
 
-  // Create beer items linked to packages
+  // Create beer items linked to packages with realistic prices
   const beerItems = [
     // Sierra Nevada
     {
       name: "Pale Ale",
       sku: "SN-PA-6PK",
-      price: "10.99",
+      price: "11.99",
       upc: "075490001021",
       description: "Classic pale ale",
       packageId: packages[0].id,
@@ -164,15 +164,15 @@ async function seed() {
     {
       name: "Pale Ale",
       sku: "SN-PA-12PK",
-      price: "18.99",
+      price: "19.99",
       upc: "075490001038",
       description: "Classic pale ale",
       packageId: packages[1].id,
     },
     {
-      name: "Torpedo",
+      name: "Torpedo Extra IPA",
       sku: "SN-TOR-6PK",
-      price: "11.99",
+      price: "12.49",
       upc: "075490001045",
       description: "Extra IPA",
       packageId: packages[0].id,
@@ -180,7 +180,7 @@ async function seed() {
     {
       name: "Hazy Little Thing",
       sku: "SN-HLT-12PK",
-      price: "19.99",
+      price: "21.99",
       upc: "075490001052",
       description: "Hazy IPA",
       packageId: packages[1].id,
@@ -189,24 +189,24 @@ async function seed() {
     {
       name: "IPA",
       sku: "LAG-IPA-6PK",
-      price: "11.49",
+      price: "12.99",
       upc: "066425300018",
       description: "India Pale Ale",
       packageId: packages[3].id,
     },
     {
-      name: "Little Sumpin'",
+      name: "Little Sumpin' Sumpin'",
       sku: "LAG-LS-12PK",
-      price: "17.99",
+      price: "18.99",
       upc: "066425300025",
       description: "Wheat ale with hops",
       packageId: packages[4].id,
     },
     // New Belgium
     {
-      name: "Fat Tire",
+      name: "Fat Tire Amber",
       sku: "NB-FT-6PK",
-      price: "10.49",
+      price: "10.99",
       upc: "717941100011",
       description: "Amber ale",
       packageId: packages[5].id,
@@ -214,16 +214,16 @@ async function seed() {
     {
       name: "Voodoo Ranger IPA",
       sku: "NB-VR-12PK",
-      price: "16.99",
+      price: "17.99",
       upc: "717941100028",
       description: "American IPA",
       packageId: packages[6].id,
     },
     // Founders
     {
-      name: "All Day IPA",
+      name: "All Day IPA Session",
       sku: "FND-ADI-15PK",
-      price: "17.99",
+      price: "18.99",
       upc: "642309100011",
       description: "Session IPA",
       packageId: packages[8].id,
@@ -231,7 +231,7 @@ async function seed() {
     {
       name: "Dirty Bastard",
       sku: "FND-DB-4PK",
-      price: "12.99",
+      price: "13.49",
       upc: "642309100028",
       description: "Scotch style ale",
       packageId: packages[7].id,

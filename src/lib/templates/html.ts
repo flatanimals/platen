@@ -6,11 +6,23 @@
  *
  * Key specs:
  * - Gap between cells: 0 (edge-to-edge)
- * - Price color: #000 (black ink)
+ * - Price color: foreground from theme (default #000 black ink)
  * - Price font size: 30-36pt range (brand spec)
+ * - Always show: Brand, Package, Price
  */
 
 import type { ShelfTemplate } from "./registry";
+import type {
+  ThemeId,
+  TagTheme,
+  TagColorTokens,
+} from "./themes";
+import {
+  getTheme,
+  getDefaultTheme,
+  mergeColors,
+  DEFAULT_THEME_ID,
+} from "./themes";
 
 export interface TagData {
   name: string;
@@ -18,6 +30,12 @@ export interface TagData {
   price: string;
   description?: string | null;
   quantity?: number;
+  brand?: string;
+  package?: string;
+  imageUrl?: string | null;
+  imageFit?: "cover" | "contain";
+  colors?: Partial<TagColorTokens>;
+  themeId?: ThemeId;
 }
 
 function escapeHtml(text: string): string {
@@ -29,10 +47,95 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#039;");
 }
 
-export function generateTagCellHTML(tag: TagData, template: ShelfTemplate): string {
+function formatPrice(price: string): string {
+  const num = parseFloat(price);
+  if (isNaN(num)) return price;
+  return `$${num.toFixed(2)}`;
+}
+
+function extractBrandAndPackage(
+  tag: TagData
+): { brand: string; packageName: string; productName: string } {
+  if (tag.brand) {
+    return {
+      brand: tag.brand,
+      packageName: tag.package || tag.description || "",
+      productName: tag.name,
+    };
+  }
+  const nameParts = tag.name.split(" ");
+  if (nameParts.length > 1) {
+    return {
+      brand: nameParts[0],
+      packageName: tag.package || tag.description || "",
+      productName: nameParts.slice(1).join(" "),
+    };
+  }
+  return {
+    brand: tag.name,
+    packageName: tag.package || tag.description || "",
+    productName: "",
+  };
+}
+
+interface ThemeRenderContext {
+  tag: TagData;
+  template: ShelfTemplate;
+  theme: TagTheme;
+  colors: TagColorTokens;
+  brand: string;
+  packageName: string;
+  productName: string;
+  priceFontSize: string;
+  nameFontSize: string;
+}
+
+function getCtx(
+  tag: TagData,
+  template: ShelfTemplate,
+  themeId?: ThemeId
+): ThemeRenderContext {
+  const theme = getTheme(themeId ?? tag.themeId ?? DEFAULT_THEME_ID) ?? getDefaultTheme();
+  const colors = mergeColors(theme.defaultColors, tag.colors);
+  const { brand, packageName, productName } = extractBrandAndPackage(tag);
   const { size } = template;
 
-  const priceFontSize = size.widthPt >= 360 ? "36pt" : size.widthPt >= 216 ? "32pt" : size.widthPt >= 180 ? "30pt" : "28pt";
+  const priceFontSize =
+    size.widthPt >= 360
+      ? "36pt"
+      : size.widthPt >= 216
+      ? "32pt"
+      : size.widthPt >= 180
+      ? "30pt"
+      : "28pt";
+
+  const nameFontSize =
+    size.widthPt >= 216
+      ? "10pt"
+      : size.widthPt >= 180
+      ? "9pt"
+      : "8pt";
+
+  return {
+    tag,
+    template,
+    theme,
+    colors,
+    brand,
+    packageName,
+    productName,
+    priceFontSize,
+    nameFontSize,
+  };
+}
+
+function wrapCell(
+  content: string,
+  ctx: ThemeRenderContext,
+  extraStyles: string = ""
+): string {
+  const { template, colors } = ctx;
+  const { size } = template;
 
   return `
     <div class="tag-cell" style="
@@ -43,49 +146,683 @@ export function generateTagCellHTML(tag: TagData, template: ShelfTemplate): stri
       box-sizing: border-box;
       display: flex;
       flex-direction: column;
-      background: #fff;
+      background: ${colors.background};
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
       overflow: hidden;
+      ${extraStyles}
     ">
-      <div class="tag-header" style="
+      ${content}
+    </div>
+  `;
+}
+
+function renderStandardSplit(ctx: ThemeRenderContext): string {
+  const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
+
+  const content = `
+    <div class="tag-header" style="
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 2pt;
+    ">
+      <span class="tag-sku" style="
+        font-size: 6pt;
+        color: #666;
+        font-family: monospace;
+      ">${escapeHtml(tag.sku)}</span>
+    </div>
+    <div class="tag-brand" style="
+      font-size: ${nameFontSize};
+      font-weight: bold;
+      color: ${colors.foreground};
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    ">${escapeHtml(brand)}</div>
+    ${packageName ? `<div class="tag-package" style="
+      font-size: 7pt;
+      color: ${colors.foreground};
+      opacity: 0.8;
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex-grow: 1;
+    ">${escapeHtml(packageName)}</div>` : `<div style="flex-grow: 1;"></div>`}
+    <div class="tag-price" style="
+      font-size: ${priceFontSize};
+      font-weight: bold;
+      color: ${colors.foreground};
+      text-align: right;
+      line-height: 1;
+    ">${formatPrice(tag.price)}</div>
+  `;
+
+  return wrapCell(content, ctx);
+}
+
+function renderPriceHero(ctx: ThemeRenderContext): string {
+  const { tag, template, colors, brand, packageName } = ctx;
+  const { size } = template;
+
+  const heroSize =
+    size.widthPt >= 360
+      ? "42pt"
+      : size.widthPt >= 216
+      ? "38pt"
+      : "34pt";
+
+  const content = `
+    <div style="
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1pt;
+    ">
+      <span style="
+        font-size: 6pt;
+        color: #666;
+        font-family: monospace;
+      ">${escapeHtml(tag.sku)}</span>
+    </div>
+    <div style="
+      font-size: 8pt;
+      font-weight: 600;
+      color: ${colors.foreground};
+      line-height: 1.1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    ">${escapeHtml(brand)}</div>
+    <div style="
+      font-size: 6pt;
+      color: ${colors.foreground};
+      opacity: 0.7;
+      line-height: 1.1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    ">${escapeHtml(packageName || "")}</div>
+    <div style="flex-grow: 1;"></div>
+    <div style="
+      font-size: ${heroSize};
+      font-weight: 900;
+      color: ${colors.foreground};
+      text-align: center;
+      line-height: 1;
+      letter-spacing: -1pt;
+    ">${formatPrice(tag.price)}</div>
+  `;
+
+  return wrapCell(content, ctx);
+}
+
+function renderImageStrip(ctx: ThemeRenderContext): string {
+  const { tag, template, colors, brand, packageName, priceFontSize } = ctx;
+  const { size } = template;
+
+  const imageWidth = Math.min(size.widthPt * 0.3, 80);
+  const hasImage = !!tag.imageUrl;
+
+  const imageSection = hasImage
+    ? `<div style="
+        width: ${imageWidth}pt;
+        height: ${size.heightPt - 10}pt;
+        flex-shrink: 0;
         display: flex;
-        justify-content: flex-start;
-        align-items: flex-start;
-        margin-bottom: 2pt;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
       ">
-        <span class="tag-sku" style="
+        <img src="${escapeHtml(tag.imageUrl!)}" style="
+          max-width: 100%;
+          max-height: 100%;
+          object-fit: ${tag.imageFit || "contain"};
+        " onerror="this.style.display='none'" />
+      </div>`
+    : `<div style="
+        width: ${imageWidth}pt;
+        height: ${size.heightPt - 10}pt;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f3f4f6;
+        border-radius: 2pt;
+      ">
+        <span style="font-size: 6pt; color: #9ca3af;">No image</span>
+      </div>`;
+
+  const content = `
+    <div style="
+      display: flex;
+      gap: 6pt;
+      height: 100%;
+    ">
+      ${imageSection}
+      <div style="
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      ">
+        <div style="
           font-size: 6pt;
           color: #666;
           font-family: monospace;
-        ">${escapeHtml(tag.sku)}</span>
+          margin-bottom: 1pt;
+        ">${escapeHtml(tag.sku)}</div>
+        <div style="
+          font-size: 9pt;
+          font-weight: bold;
+          color: ${colors.foreground};
+          line-height: 1.1;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        ">${escapeHtml(brand)}</div>
+        <div style="
+          font-size: 6pt;
+          color: ${colors.foreground};
+          opacity: 0.7;
+          line-height: 1.1;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          flex-grow: 1;
+        ">${escapeHtml(packageName || "")}</div>
+        <div style="
+          font-size: ${priceFontSize};
+          font-weight: bold;
+          color: ${colors.foreground};
+          text-align: right;
+          line-height: 1;
+        ">${formatPrice(tag.price)}</div>
       </div>
-      <div class="tag-name" style="
-        font-size: ${size.widthPt >= 216 ? "10pt" : size.widthPt >= 180 ? "9pt" : "8pt"};
-        font-weight: bold;
-        color: #000;
-        line-height: 1.2;
-        flex-grow: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      ">${escapeHtml(tag.name)}</div>
-      ${tag.description ? `<div class="tag-description" style="
-        font-size: 6pt;
-        color: #444;
-        line-height: 1.2;
-        margin-bottom: 2pt;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      ">${escapeHtml(tag.description)}</div>` : ""}
-      <div class="tag-price" style="
-        font-size: ${priceFontSize};
-        font-weight: bold;
-        color: #000;
-        text-align: right;
-        line-height: 1;
-      ">$${parseFloat(tag.price).toFixed(2)}</div>
     </div>
   `;
+
+  return wrapCell(content, ctx);
+}
+
+function renderPromoFlood(ctx: ThemeRenderContext): string {
+  const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
+
+  const content = `
+    <div style="
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 2pt;
+    ">
+      <span style="
+        font-size: 6pt;
+        color: ${colors.foreground};
+        opacity: 0.6;
+        font-family: monospace;
+      ">${escapeHtml(tag.sku)}</span>
+      <span style="
+        font-size: 6pt;
+        font-weight: bold;
+        color: ${colors.accent};
+        background: ${colors.foreground};
+        padding: 1pt 3pt;
+        border-radius: 2pt;
+      ">SALE</span>
+    </div>
+    <div style="
+      font-size: ${nameFontSize};
+      font-weight: bold;
+      color: ${colors.foreground};
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    ">${escapeHtml(brand)}</div>
+    <div style="
+      font-size: 7pt;
+      color: ${colors.foreground};
+      opacity: 0.8;
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex-grow: 1;
+    ">${escapeHtml(packageName || "")}</div>
+    <div style="
+      font-size: ${priceFontSize};
+      font-weight: 900;
+      color: ${colors.accent};
+      text-align: right;
+      line-height: 1;
+    ">${formatPrice(tag.price)}</div>
+  `;
+
+  return wrapCell(content, ctx);
+}
+
+function renderBrandForward(ctx: ThemeRenderContext): string {
+  const { tag, template, colors, brand, packageName, priceFontSize } = ctx;
+  const { size } = template;
+
+  const brandSize =
+    size.widthPt >= 216
+      ? "14pt"
+      : size.widthPt >= 180
+      ? "12pt"
+      : "11pt";
+
+  const content = `
+    <div style="
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1pt;
+    ">
+      <span style="
+        font-size: 6pt;
+        color: #666;
+        font-family: monospace;
+      ">${escapeHtml(tag.sku)}</span>
+    </div>
+    <div style="
+      font-size: ${brandSize};
+      font-weight: 800;
+      color: ${colors.foreground};
+      line-height: 1.1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.5pt;
+    ">${escapeHtml(brand)}</div>
+    <div style="
+      font-size: 7pt;
+      color: ${colors.foreground};
+      opacity: 0.7;
+      line-height: 1.2;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex-grow: 1;
+    ">${escapeHtml(packageName || "")}</div>
+    <div style="
+      font-size: ${priceFontSize};
+      font-weight: bold;
+      color: ${colors.foreground};
+      text-align: right;
+      line-height: 1;
+    ">${formatPrice(tag.price)}</div>
+  `;
+
+  return wrapCell(content, ctx);
+}
+
+function renderStackRail(ctx: ThemeRenderContext): string {
+  const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
+
+  const content = `
+    <div style="
+      display: flex;
+      height: 100%;
+    ">
+      <div style="
+        width: 4pt;
+        background: ${colors.accent};
+        flex-shrink: 0;
+        margin-right: 6pt;
+      "></div>
+      <div style="
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      ">
+        <div style="
+          font-size: 6pt;
+          color: #666;
+          font-family: monospace;
+          margin-bottom: 2pt;
+        ">${escapeHtml(tag.sku)}</div>
+        <div style="
+          font-size: ${nameFontSize};
+          font-weight: bold;
+          color: ${colors.foreground};
+          line-height: 1.2;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        ">${escapeHtml(brand)}</div>
+        <div style="
+          font-size: 7pt;
+          color: ${colors.foreground};
+          opacity: 0.7;
+          line-height: 1.2;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          flex-grow: 1;
+        ">${escapeHtml(packageName || "")}</div>
+        <div style="
+          font-size: ${priceFontSize};
+          font-weight: bold;
+          color: ${colors.foreground};
+          text-align: right;
+          line-height: 1;
+        ">${formatPrice(tag.price)}</div>
+      </div>
+    </div>
+  `;
+
+  return wrapCell(content, ctx, "padding-left: 0;");
+}
+
+function renderPackCount(ctx: ThemeRenderContext): string {
+  const { tag, colors, brand, packageName, priceFontSize } = ctx;
+
+  const packMatch = packageName?.match(/(\d+)[-\s]?(?:pack|pk|ct)/i);
+  const packCount = packMatch ? packMatch[1] : null;
+
+  const content = `
+    <div style="
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1pt;
+    ">
+      <span style="
+        font-size: 6pt;
+        color: #666;
+        font-family: monospace;
+      ">${escapeHtml(tag.sku)}</span>
+      ${packCount ? `<span style="
+        font-size: 8pt;
+        font-weight: bold;
+        color: #fff;
+        background: ${colors.accent};
+        padding: 1pt 4pt;
+        border-radius: 2pt;
+        line-height: 1.2;
+      ">${packCount}PK</span>` : ""}
+    </div>
+    <div style="
+      font-size: 9pt;
+      font-weight: bold;
+      color: ${colors.foreground};
+      line-height: 1.1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    ">${escapeHtml(brand)}</div>
+    <div style="
+      font-size: 6pt;
+      color: ${colors.foreground};
+      opacity: 0.7;
+      line-height: 1.1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex-grow: 1;
+    ">${escapeHtml(packageName || "")}</div>
+    <div style="
+      font-size: ${priceFontSize};
+      font-weight: bold;
+      color: ${colors.foreground};
+      text-align: right;
+      line-height: 1;
+    ">${formatPrice(tag.price)}</div>
+  `;
+
+  return wrapCell(content, ctx);
+}
+
+function renderCoolerEdge(ctx: ThemeRenderContext): string {
+  const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
+
+  const content = `
+    <div style="
+      display: flex;
+      height: 100%;
+    ">
+      <div style="
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      ">
+        <div style="
+          font-size: 6pt;
+          color: #666;
+          font-family: monospace;
+          margin-bottom: 2pt;
+        ">${escapeHtml(tag.sku)}</div>
+        <div style="
+          font-size: ${nameFontSize};
+          font-weight: bold;
+          color: ${colors.foreground};
+          line-height: 1.2;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        ">${escapeHtml(brand)}</div>
+        <div style="
+          font-size: 7pt;
+          color: ${colors.foreground};
+          opacity: 0.7;
+          line-height: 1.2;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          flex-grow: 1;
+        ">${escapeHtml(packageName || "")}</div>
+        <div style="
+          font-size: ${priceFontSize};
+          font-weight: bold;
+          color: ${colors.foreground};
+          text-align: right;
+          line-height: 1;
+        ">${formatPrice(tag.price)}</div>
+      </div>
+      <div style="
+        width: 6pt;
+        background: ${colors.accent};
+        flex-shrink: 0;
+        margin-left: 6pt;
+      "></div>
+    </div>
+  `;
+
+  return wrapCell(content, ctx, "padding-right: 0;");
+}
+
+function renderDualBand(ctx: ThemeRenderContext): string {
+  const { tag, colors, brand, packageName, priceFontSize } = ctx;
+
+  const content = `
+    <div style="
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    ">
+      <div style="
+        background: ${colors.accent};
+        color: #fff;
+        padding: 2pt 4pt;
+        margin: -4pt -6pt 0 -6pt;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      ">
+        <span style="
+          font-size: 8pt;
+          font-weight: bold;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        ">${escapeHtml(brand)}</span>
+        <span style="
+          font-size: 6pt;
+          font-family: monospace;
+          opacity: 0.8;
+        ">${escapeHtml(tag.sku)}</span>
+      </div>
+      <div style="
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding-top: 2pt;
+      ">
+        <div style="
+          font-size: 7pt;
+          color: ${colors.foreground};
+          opacity: 0.7;
+          line-height: 1.2;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        ">${escapeHtml(packageName || "")}</div>
+      </div>
+      <div style="
+        background: ${colors.foreground};
+        color: ${colors.background};
+        padding: 3pt 4pt;
+        margin: 0 -6pt -4pt -6pt;
+        text-align: center;
+      ">
+        <span style="
+          font-size: ${priceFontSize};
+          font-weight: 900;
+          line-height: 1;
+        ">${formatPrice(tag.price)}</span>
+      </div>
+    </div>
+  `;
+
+  return wrapCell(content, ctx);
+}
+
+function renderPhotoPlate(ctx: ThemeRenderContext): string {
+  const { tag, template, colors, brand, packageName, priceFontSize } = ctx;
+  const { size } = template;
+
+  const hasImage = !!tag.imageUrl;
+  const imageHeight = size.heightPt * 0.45;
+
+  const imageSection = hasImage
+    ? `<div style="
+        height: ${imageHeight}pt;
+        margin: -4pt -6pt 4pt -6pt;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f9fafb;
+      ">
+        <img src="${escapeHtml(tag.imageUrl!)}" style="
+          max-width: 100%;
+          max-height: 100%;
+          object-fit: ${tag.imageFit || "contain"};
+        " onerror="this.style.display='none'" />
+      </div>`
+    : `<div style="
+        height: ${imageHeight}pt;
+        margin: -4pt -6pt 4pt -6pt;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+      ">
+        <span style="font-size: 8pt; color: #9ca3af;">No product image</span>
+      </div>`;
+
+  const content = `
+    ${imageSection}
+    <div style="
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    ">
+      <div style="
+        flex: 1;
+        overflow: hidden;
+      ">
+        <div style="
+          font-size: 8pt;
+          font-weight: bold;
+          color: ${colors.foreground};
+          line-height: 1.1;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        ">${escapeHtml(brand)}</div>
+        <div style="
+          font-size: 6pt;
+          color: ${colors.foreground};
+          opacity: 0.7;
+          line-height: 1.1;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        ">${escapeHtml(packageName || "")}</div>
+      </div>
+      <div style="
+        font-size: ${priceFontSize};
+        font-weight: bold;
+        color: ${colors.foreground};
+        line-height: 1;
+        margin-left: 4pt;
+      ">${formatPrice(tag.price)}</div>
+    </div>
+    <div style="
+      font-size: 5pt;
+      color: #999;
+      font-family: monospace;
+      text-align: right;
+      margin-top: auto;
+    ">${escapeHtml(tag.sku)}</div>
+  `;
+
+  return wrapCell(content, ctx);
+}
+
+export function generateThemedTagCellHTML(
+  tag: TagData,
+  template: ShelfTemplate,
+  themeId?: ThemeId
+): string {
+  const ctx = getCtx(tag, template, themeId);
+
+  switch (ctx.theme.layout) {
+    case "split":
+      return renderStandardSplit(ctx);
+    case "price-hero":
+      return renderPriceHero(ctx);
+    case "image-strip":
+      return renderImageStrip(ctx);
+    case "promo":
+      return renderPromoFlood(ctx);
+    case "brand":
+      return renderBrandForward(ctx);
+    case "stack":
+      return renderStackRail(ctx);
+    case "pack":
+      return renderPackCount(ctx);
+    case "edge":
+      return renderCoolerEdge(ctx);
+    case "dual-band":
+      return renderDualBand(ctx);
+    case "photo":
+      return renderPhotoPlate(ctx);
+    default:
+      return renderStandardSplit(ctx);
+  }
+}
+
+export function generateTagCellHTML(tag: TagData, template: ShelfTemplate): string {
+  return generateThemedTagCellHTML(tag, template, DEFAULT_THEME_ID);
 }
 
 export function expandTagsByQuantity(tags: TagData[]): TagData[] {
@@ -103,14 +840,19 @@ export function generateSheetHTML(
   tags: TagData[],
   template: ShelfTemplate,
   projectName: string,
-  options: { showGrid?: boolean; pageNumber?: number; totalPages?: number } = {}
+  options: {
+    showGrid?: boolean;
+    pageNumber?: number;
+    totalPages?: number;
+    themeId?: ThemeId;
+  } = {}
 ): string {
   const { sheet, grid, size } = template;
-  const { showGrid = false, pageNumber, totalPages } = options;
+  const { showGrid = false, pageNumber, totalPages, themeId } = options;
   const { margins } = sheet;
 
   const tagCells = tags
-    .map((tag) => generateTagCellHTML(tag, template))
+    .map((tag) => generateThemedTagCellHTML(tag, template, themeId))
     .join("");
 
   const gridStyle = showGrid
@@ -122,6 +864,8 @@ export function generateSheetHTML(
       background-position: ${margins.leftPt}pt ${margins.topPt}pt;
     `
     : "";
+
+  const theme = getTheme(themeId ?? DEFAULT_THEME_ID) ?? getDefaultTheme();
 
   return `
 <!DOCTYPE html>
@@ -188,7 +932,7 @@ export function generateSheetHTML(
     </div>
     ${pageNumber !== undefined ? `
     <div class="page-info">
-      Page ${pageNumber}${totalPages ? ` of ${totalPages}` : ""} · ${escapeHtml(template.name)}
+      Page ${pageNumber}${totalPages ? ` of ${totalPages}` : ""} · ${escapeHtml(template.name)} · ${escapeHtml(theme.name)}
     </div>
     ` : ""}
   </div>
@@ -201,9 +945,10 @@ export function generateMultiPageHTML(
   tags: TagData[],
   template: ShelfTemplate,
   projectName: string,
-  options: { showGrid?: boolean } = {}
+  options: { showGrid?: boolean; themeId?: ThemeId } = {}
 ): string {
   const { tagsPerSheet } = template;
+  const { themeId } = options;
   const totalPages = Math.ceil(tags.length / tagsPerSheet);
   const pages: string[] = [];
 
@@ -214,6 +959,7 @@ export function generateMultiPageHTML(
         ...options,
         pageNumber: i + 1,
         totalPages,
+        themeId,
       })
     );
   }
@@ -222,12 +968,14 @@ export function generateMultiPageHTML(
     return pages[0];
   }
 
+  const theme = getTheme(themeId ?? DEFAULT_THEME_ID) ?? getDefaultTheme();
+
   return `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>${escapeHtml(projectName)} - Shelf Tags</title>
+  <title>${escapeHtml(projectName)} - Shelf Tags (${escapeHtml(theme.name)})</title>
   <style>
     * {
       margin: 0;

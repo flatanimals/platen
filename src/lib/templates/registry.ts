@@ -129,7 +129,7 @@ export const SHELF_TEMPLATES: Record<string, ShelfTemplate> = {
     id: "shelf-300",
     widthIn: 3.0,
     name: "Shelf 3.0\" (Default)",
-    description: "Standard 3-inch wide shelf tag - TagCaddy default, 18-up",
+    description: "Standard 3-inch wide shelf tag - Platen default, 18-up",
     marginLeftPt: 72,
     marginRightPt: 72,
     marginTopPt: 36,
