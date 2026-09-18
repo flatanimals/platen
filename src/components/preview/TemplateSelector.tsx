@@ -35,24 +35,3 @@ export function TemplateSelector({
     </div>
   );
 }
-
-export function TemplateSelectorCompact({
-  selectedId,
-  onSelect,
-}: TemplateSelectorProps) {
-  const templates = getAllTemplates();
-
-  return (
-    <select
-      value={selectedId}
-      onChange={(e) => onSelect(e.target.value)}
-      className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-    >
-      {templates.map((template) => (
-        <option key={template.id} value={template.id}>
-          {template.name}
-        </option>
-      ))}
-    </select>
-  );
-}
