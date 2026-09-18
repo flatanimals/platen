@@ -44,8 +44,8 @@ export async function generatePDF(
     await page.setContent(html, { waitUntil: "networkidle" });
 
     const pdfBuffer = await page.pdf({
-      width: `${template.sheet.widthPt}pt`,
-      height: `${template.sheet.heightPt}pt`,
+      width: `${template.sheet.widthPt / 72}in`,
+      height: `${template.sheet.heightPt / 72}in`,
       printBackground: true,
       margin: {
         top: "0",
