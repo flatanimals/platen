@@ -17,25 +17,28 @@ export default async function CustomersPage() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Customers</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Accounts</h1>
+          <p className="text-sm text-gray-500 mt-1">Retail doors you serve</p>
+        </div>
         <Link
           href="/dashboard/customers/new"
           className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
         >
-          Add Customer
+          Add Account
         </Link>
       </div>
 
       {allCustomers.length === 0 ? (
         <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center">
           <p className="text-gray-600 mb-4">
-            No customers yet. Add your first retail customer (door) to get started.
+            No accounts yet. Add your first retail account (door) to get started.
           </p>
           <Link
             href="/dashboard/customers/new"
             className="text-blue-600 hover:underline"
           >
-            Add your first customer
+            Add your first account
           </Link>
         </div>
       ) : (
@@ -44,7 +47,7 @@ export default async function CustomersPage() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Name
+                  Account Name
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Chain

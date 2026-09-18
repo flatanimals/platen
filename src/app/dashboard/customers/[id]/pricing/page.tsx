@@ -55,7 +55,7 @@ export default async function CustomerPricingPage({
         <div>
           <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
             <Link href="/dashboard/customers" className="hover:text-blue-600">
-              Customers
+              Accounts
             </Link>
             <span>/</span>
             <Link
@@ -65,13 +65,13 @@ export default async function CustomerPricingPage({
               {customer.name}
             </Link>
             <span>/</span>
-            <span>Pricing</span>
+            <span>Account Prices</span>
           </div>
           <h1 className="text-2xl font-bold text-gray-900">
-            Set Retail Prices
+            Set Account Prices
           </h1>
           <p className="text-gray-600 mt-1">
-            Set custom prices for {customer.name}
+            Set door-specific prices for {customer.name}
             {customer.chain && (
               <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
                 {customer.chain}
@@ -83,7 +83,7 @@ export default async function CustomerPricingPage({
           href={`/dashboard/customers/${customer.id}`}
           className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
         >
-          Back to Customer
+          Back to Account
         </Link>
       </div>
 

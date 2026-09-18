@@ -84,16 +84,42 @@ export default async function ProjectPreviewPage({
             <span>Preview</span>
           </div>
           <h1 className="text-2xl font-bold text-gray-900">Tag Preview</h1>
-          {project.customer && (
-            <div className="mt-1 flex items-center gap-2">
-              <span className="text-sm text-gray-500">Pricing for:</span>
-              <Link
-                href={`/dashboard/customers/${project.customer.id}`}
-                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 hover:bg-green-200"
+          {project.customer ? (
+            <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded-lg inline-flex items-center gap-2">
+              <svg
+                className="w-4 h-4 text-green-600"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
               >
-                {project.customer.name}
-                {project.customer.chain && ` (${project.customer.chain})`}
-              </Link>
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                />
+              </svg>
+              <span className="text-sm text-green-700">
+                <span className="font-medium">Account:</span>{" "}
+                <Link
+                  href={`/dashboard/customers/${project.customer.id}`}
+                  className="font-semibold hover:underline"
+                >
+                  {project.customer.name}
+                </Link>
+                {project.customer.chain && (
+                  <span className="text-green-600"> ({project.customer.chain})</span>
+                )}
+              </span>
+              <span className="text-xs text-green-500 border-l border-green-300 pl-2 ml-1">
+                Using account prices
+              </span>
+            </div>
+          ) : (
+            <div className="mt-2 p-2 bg-gray-50 border border-gray-200 rounded-lg inline-flex items-center gap-2">
+              <span className="text-sm text-gray-600">
+                Using <span className="font-medium">catalog prices</span> (no account linked)
+              </span>
             </div>
           )}
         </div>

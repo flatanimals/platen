@@ -60,7 +60,7 @@ export default async function CustomerPage({
               href="/dashboard/customers"
               className="hover:text-blue-600"
             >
-              Customers
+              Accounts
             </Link>
             <span>/</span>
             <span>{customer.name}</span>
@@ -83,7 +83,7 @@ export default async function CustomerPage({
             href={`/dashboard/customers/${customer.id}/pricing`}
             className="px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
           >
-            Set Pricing
+            Set Account Prices
           </Link>
         </div>
       </div>
@@ -92,11 +92,11 @@ export default async function CustomerPage({
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              Customer Details
+              Account Details
             </h2>
             <dl className="grid grid-cols-2 gap-4">
               <div>
-                <dt className="text-sm font-medium text-gray-500">Name</dt>
+                <dt className="text-sm font-medium text-gray-500">Account Name</dt>
                 <dd className="text-sm text-gray-900">{customer.name}</dd>
               </div>
               <div>
@@ -132,9 +132,12 @@ export default async function CustomerPage({
 
           <div className="bg-white rounded-lg shadow-sm border border-gray-200">
             <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Retail Prices ({customerRetails.length})
-              </h2>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">
+                  Account Prices ({customerRetails.length})
+                </h2>
+                <p className="text-xs text-gray-500">Door-specific pricing for this account</p>
+              </div>
               <Link
                 href={`/dashboard/customers/${customer.id}/pricing`}
                 className="text-sm text-blue-600 hover:text-blue-800"
@@ -144,12 +147,12 @@ export default async function CustomerPage({
             </div>
             {customerRetails.length === 0 ? (
               <div className="p-6 text-center text-gray-500">
-                No retail prices set for this customer.{" "}
+                No account prices set.{" "}
                 <Link
                   href={`/dashboard/customers/${customer.id}/pricing`}
                   className="text-blue-600 hover:underline"
                 >
-                  Set prices
+                  Set account prices
                 </Link>
               </div>
             ) : (
@@ -173,9 +176,12 @@ export default async function CustomerPage({
                         </span>
                       </p>
                     </div>
-                    <span className="text-lg font-semibold text-green-600">
-                      ${parseFloat(retail.price).toFixed(2)}
-                    </span>
+                    <div className="text-right">
+                      <span className="text-lg font-semibold text-green-600">
+                        ${parseFloat(retail.price).toFixed(2)}
+                      </span>
+                      <p className="text-xs text-gray-400">Account price</p>
+                    </div>
                   </div>
                 ))}
               </div>

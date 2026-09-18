@@ -26,7 +26,7 @@ export default async function EditCustomerPage({
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Edit Customer</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-6">Edit Account</h1>
       <EditCustomerForm customer={customer} />
     </div>
   );

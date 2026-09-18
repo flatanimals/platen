@@ -63,13 +63,10 @@ export default async function ProjectPage({
             <p className="text-gray-600 mt-1">{project.description}</p>
           )}
           {project.customer && (
-            <div className="mt-2">
-              <Link
-                href={`/dashboard/customers/${project.customer.id}`}
-                className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800 hover:bg-green-200"
-              >
+            <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+              <div className="flex items-center gap-2">
                 <svg
-                  className="w-4 h-4 mr-1"
+                  className="w-5 h-5 text-green-600"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -81,16 +78,24 @@ export default async function ProjectPage({
                     d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
                   />
                 </svg>
-                {project.customer.name}
-                {project.customer.chain && (
-                  <span className="ml-1 text-green-600">
-                    ({project.customer.chain})
-                  </span>
-                )}
-              </Link>
-              <span className="ml-2 text-xs text-gray-500">
-                Using customer retail prices
-              </span>
+                <div>
+                  <span className="text-sm font-medium text-green-800">Account:</span>{" "}
+                  <Link
+                    href={`/dashboard/customers/${project.customer.id}`}
+                    className="text-sm font-semibold text-green-700 hover:underline"
+                  >
+                    {project.customer.name}
+                  </Link>
+                  {project.customer.chain && (
+                    <span className="ml-1 text-sm text-green-600">
+                      ({project.customer.chain})
+                    </span>
+                  )}
+                </div>
+              </div>
+              <p className="mt-1 text-xs text-green-600 ml-7">
+                Tags will use account prices (door pricing) when available
+              </p>
             </div>
           )}
         </div>
@@ -145,12 +150,16 @@ export default async function ProjectPage({
                             <span className="text-green-600 font-medium">
                               ${parseFloat(retailPriceMap[projectItem.itemId]).toFixed(2)}
                             </span>
-                            <span className="text-gray-400 ml-1">
+                            <span className="text-xs text-green-500 ml-1">account</span>
+                            <span className="text-gray-400 ml-2 text-xs">
                               (catalog: ${parseFloat(projectItem.item.price).toFixed(2)})
                             </span>
                           </>
                         ) : (
-                          <span>${parseFloat(projectItem.item.price).toFixed(2)}</span>
+                          <>
+                            <span>${parseFloat(projectItem.item.price).toFixed(2)}</span>
+                            <span className="text-xs text-gray-400 ml-1">catalog</span>
+                          </>
                         )}
                       </p>
                     </div>

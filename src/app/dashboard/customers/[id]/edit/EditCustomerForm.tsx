@@ -44,7 +44,7 @@ export function EditCustomerForm({ customer }: EditCustomerFormProps) {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error || "Failed to update customer");
+        setError(data.error || "Failed to update account");
         return;
       }
 
@@ -73,7 +73,7 @@ export function EditCustomerForm({ customer }: EditCustomerFormProps) {
           htmlFor="name"
           className="block text-sm font-medium text-gray-700 mb-1"
         >
-          Customer Name *
+          Account Name *
         </label>
         <input
           id="name"

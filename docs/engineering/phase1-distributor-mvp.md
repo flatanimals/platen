@@ -2,11 +2,20 @@
 
 This document describes the Phase 1 schema additions and how to demo the account-based print path.
 
+## UI Terminology
+
+Per Kern's Phase 1 UX pack (`docs/brand/07-phase-1-account-ux.md`):
+- Nav shows **Accounts** (retail doors)
+- Clear distinction between **catalog price** (house price) and **account price** (door price)
+- Preview chrome shows account context when project is account-linked
+
+Schema tables remain `customers` / `retails` for clarity.
+
 ## Schema Changes
 
 ### New Tables
 
-#### `customers` (Retail Doors)
+#### `customers` (Retail Doors / "Accounts" in UI)
 Tenant-scoped retail customers representing the doors/stores a distributor serves.
 
 | Column | Type | Description |
@@ -69,36 +78,39 @@ Per-customer pricing for items. When a project is linked to a customer, the PDF/
 
 ## UI Pages
 
-### `/dashboard/customers`
-- List all retail customers
-- Shows name, chain (badge), location, external ID
+### `/dashboard/customers` (Nav label: "Accounts")
+- List all retail accounts (doors)
+- Shows account name, chain (badge), location, external ID
 - Actions: Pricing, Edit, Delete
 
 ### `/dashboard/customers/new`
-- Create new customer form
+- Create new account form
 - Fields: name, chain, address, city, state, zip, externalId
 
 ### `/dashboard/customers/[id]`
-- Customer detail view
-- Shows customer info, retail prices, linked projects
+- Account detail view
+- Shows account info, account prices, linked projects
+- Clear "Account Prices" section (vs catalog prices)
 
 ### `/dashboard/customers/[id]/edit`
-- Edit customer form
+- Edit account form
 
 ### `/dashboard/customers/[id]/pricing`
-- Price editor for setting customer-specific prices
-- Shows all items with catalog price and editable customer price
+- Price editor for setting account-specific (door) prices
+- Table headers clearly show "Catalog Price (house)" vs "Account Price (door)"
+- Shows all items with catalog price and editable account price
 - Filter by name/SKU/brand
 - Bulk save
 
 ### Projects (Updated)
-- New/Edit forms now include customer dropdown
-- Project detail shows linked customer badge
-- Item list shows customer price when applicable (green)
+- New/Edit forms include "Account (retail door)" dropdown
+- Project detail shows account context box (green) when linked
+- Item list shows price source: "account" (green) or "catalog" (gray)
 
 ### Preview (Updated)
-- Shows customer badge when project has customer
-- Uses customer retail prices in tag previews
+- Shows account context bar when project has account (green box with door/chain)
+- Shows "Using catalog prices" notice when no account linked
+- Uses account prices in tag previews
 
 ## Price Resolution Logic
 

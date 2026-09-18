@@ -129,23 +129,27 @@ export function PricingEditor({
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Item
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Brand / Package
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                SKU
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Catalog Price
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Customer Price
-              </th>
-            </tr>
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Item
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Brand / Package
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  SKU
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <span className="text-gray-400">Catalog Price</span>
+                  <br />
+                  <span className="text-[10px] font-normal normal-case text-gray-400">(house price)</span>
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-green-600 uppercase tracking-wider">
+                  <span>Account Price</span>
+                  <br />
+                  <span className="text-[10px] font-normal normal-case text-green-500">(door price)</span>
+                </th>
+              </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {filteredItems.map((item) => {

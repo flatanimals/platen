@@ -83,7 +83,7 @@ export function EditProjectForm({ project, customers }: EditProjectFormProps) {
           htmlFor="customer"
           className="block text-sm font-medium text-gray-700 mb-1"
         >
-          Customer
+          Account (retail door)
         </label>
         <select
           id="customer"
@@ -91,7 +91,7 @@ export function EditProjectForm({ project, customers }: EditProjectFormProps) {
           onChange={(e) => setCustomerId(e.target.value)}
           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
         >
-          <option value="">No customer (use catalog prices)</option>
+          <option value="">No account (use catalog prices)</option>
           {customers.map((customer) => (
             <option key={customer.id} value={customer.id}>
               {customer.name}
@@ -100,7 +100,7 @@ export function EditProjectForm({ project, customers }: EditProjectFormProps) {
           ))}
         </select>
         <p className="mt-1 text-xs text-gray-500">
-          Link to a customer to use their retail prices for tags.
+          Link to an account to use their door-specific prices for tags.
         </p>
       </div>
 

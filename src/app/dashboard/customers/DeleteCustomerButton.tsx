@@ -8,7 +8,7 @@ export function DeleteCustomerButton({ customerId }: { customerId: string }) {
   const [loading, setLoading] = useState(false);
 
   const handleDelete = async () => {
-    if (!confirm("Delete this customer? This will also remove any linked retail prices and unlink any projects.")) {
+    if (!confirm("Delete this account? This will also remove any account prices and unlink any projects.")) {
       return;
     }
 
@@ -21,7 +21,7 @@ export function DeleteCustomerButton({ customerId }: { customerId: string }) {
       if (response.ok) {
         router.refresh();
       } else {
-        alert("Failed to delete customer");
+        alert("Failed to delete account");
       }
     } catch {
       alert("Something went wrong");
