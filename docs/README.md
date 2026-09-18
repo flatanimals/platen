@@ -1,0 +1,29 @@
+# Platen docs
+
+Single home for Platen product documentation. **Convention:** see [CONVENTIONS.md](./CONVENTIONS.md).
+
+## Index
+
+### Product (Meridian)
+- [Product brief](./product/product-brief.md) — ICP (beer wholesale), journeys, gaps, roadmap, non-goals
+
+### Engineering (Forge)
+- [Engineering assessment](./engineering/engineering-assessment.md) — live app + legacy steal/leave, next bets
+
+### Brand & UX (Kern)
+- [Brand pack](./brand/README.md)
+  - [Positioning & voice](./brand/01-positioning-voice.md)
+  - [Visual system](./brand/02-visual-system.md)
+  - [UX flows](./brand/03-ux-flows.md)
+  - [References](./brand/04-references.md)
+
+### Decisions
+- [Proposal / locked bets](./decisions/proposal.md)
+
+### Legacy prior art (read-only index)
+- [Legacy review index](./legacy/README.md) → bodies under `prior_work/docs/`
+
+## Paths
+
+- Local: `<local Platen checkout>/docs/`
+- GitHub: `flatanimals/platen` → `docs/`
