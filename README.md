@@ -131,6 +131,41 @@ Or use the demo credentials:
 3. Fill in name, SKU, price, and optional description
 4. Edit or delete items from the list
 
+### Bulk CSV Import
+
+Import brands, packages, and items in bulk using CSV files:
+
+1. Navigate to **Import** in the navigation
+2. Download the CSV template for the correct column format
+3. Fill in your data (see column descriptions below)
+4. Upload your CSV file
+5. Review the preview (errors and warnings are highlighted)
+6. Click **Confirm Import** to process the data
+
+**CSV Columns:**
+| Column | Description | Required |
+|--------|-------------|----------|
+| `manufacturer_name` | Parent company name | No |
+| `brand_name` | Brand name (creates/updates brand) | For brand/package |
+| `brand_description` | Brand description | No |
+| `package_name` | Package name (creates/updates package) | For package |
+| `package_size` | Size value (e.g., "12", "0.5") | No |
+| `package_unit` | Unit (e.g., "oz", "gal", "ct") | No |
+| `package_description` | Package description | No |
+| `item_name` | Item name | For item |
+| `item_sku` | Unique SKU (matches existing items) | For item |
+| `item_price` | Price (e.g., "4.99") | For item |
+| `item_description` | Item description | No |
+
+**Import behavior:**
+- **Brands** are matched by name (case-insensitive). Existing brands get updated fields.
+- **Packages** are matched by brand + package name. Requires brand in same row.
+- **Items** are matched by SKU (case-insensitive). Updates price, name, description, and package link.
+- Leave cells empty to skip that entity for a row.
+- Items without package info are imported without a package link.
+
+**Sample fixture:** `fixtures/sample-catalog.csv`
+
 ### Creating Projects
 
 1. Navigate to **Projects**
@@ -242,9 +277,14 @@ src/
 ├── app/
 │   ├── api/
 │   │   ├── auth/          # Auth.js routes + signup
+│   │   ├── brands/        # Brands CRUD API
+│   │   ├── import/        # CSV import API
 │   │   ├── items/         # Items CRUD API
+│   │   ├── packages/      # Packages CRUD API
 │   │   └── projects/      # Projects API + PDF generation
 │   ├── dashboard/         # Protected app pages
+│   │   ├── brands/        # Brands management UI
+│   │   ├── import/        # CSV import UI
 │   │   ├── items/         # Items management UI
 │   │   └── projects/      # Projects management UI
 │   ├── signin/            # Sign in page
@@ -256,6 +296,8 @@ src/
 │   ├── index.ts           # Drizzle client
 │   ├── schema.ts          # Database schema
 │   └── seed.ts            # Seed script
+├── fixtures/
+│   └── sample-catalog.csv # Sample CSV for testing import
 └── lib/
     ├── auth.ts            # Auth.js configuration
     ├── auth-types.ts      # TypeScript augmentations

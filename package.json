@@ -13,20 +13,22 @@
     "db:seed": "export $(grep -v '^#' .env.local | xargs) && tsx src/db/seed.ts"
   },
   "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "drizzle-orm": "^0.33.0",
     "next": "^14.2.15",
+    "next-auth": "^5.0.0-beta.22",
+    "papaparse": "^5.7.0",
+    "playwright": "^1.47.2",
+    "postgres": "^3.4.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "drizzle-orm": "^0.33.0",
-    "postgres": "^3.4.4",
-    "next-auth": "^5.0.0-beta.22",
-    "bcryptjs": "^2.4.3",
-    "playwright": "^1.47.2",
-    "zod": "^3.23.8",
-    "uuid": "^10.0.0"
+    "uuid": "^10.0.0",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.5.5",
+    "@types/papaparse": "^5.5.2",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@types/uuid": "^10.0.0",

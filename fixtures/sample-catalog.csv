@@ -1,0 +1,16 @@
+manufacturer_name,brand_name,brand_description,package_name,package_size,package_unit,package_description,item_name,item_sku,item_price,item_description
+Nature's Best Foods Inc.,Nature's Best,Fresh produce and natural foods,Bunch,1,bunch,Fresh produce bunch,Organic Bananas,IMPORT-001,1.49,Fresh organic bananas sold by the bunch
+Nature's Best Foods Inc.,Nature's Best,,5oz Container,5,oz,Small container,Baby Spinach,IMPORT-002,4.49,Organic baby spinach leaves
+Nature's Best Foods Inc.,Nature's Best,,Per Pound,1,lb,Sold by the pound,Organic Chicken Breast,IMPORT-003,8.99,Free range boneless skinless chicken breast
+Organic Valley Cooperative,Organic Valley,Premium organic dairy products,Gallon,1,gal,1 gallon container,Organic Whole Milk,IMPORT-004,4.99,Fresh organic whole milk
+Organic Valley Cooperative,Organic Valley,,Half Gallon,0.5,gal,Half gallon container,Organic 2% Milk,IMPORT-005,3.49,Fresh organic 2% reduced fat milk
+Organic Valley Cooperative,Organic Valley,,Dozen Eggs,12,ct,Carton of 12 eggs,Free Range Eggs Large,IMPORT-006,6.49,Dozen large free range eggs
+Organic Valley Cooperative,Organic Valley,,Dozen Eggs,12,ct,,Free Range Eggs XL,IMPORT-007,7.49,Dozen extra large free range eggs
+,Artisan Bakery,Hand-crafted baked goods,Single Loaf,1,loaf,Single artisan loaf,Sourdough Bread,IMPORT-008,5.99,Fresh baked artisan sourdough loaf
+,Artisan Bakery,,Single Loaf,1,loaf,,French Baguette,IMPORT-009,3.99,Crusty French baguette
+,Artisan Bakery,,6-Pack,6,ct,Package of 6,Croissants,IMPORT-010,8.99,Butter croissants
+Mountain Spring,Mountain Spring,Natural spring water,Case of 24,24,bottles,24 pack of 16.9oz bottles,Spring Water,IMPORT-011,5.99,Natural spring water case
+Mountain Spring,Mountain Spring,,Single Gallon,1,gal,1 gallon jug,Spring Water Gallon,IMPORT-012,1.99,Natural spring water jug
+Fresh Farms,Fresh Farms,Local farm products,Pint,1,pint,Pint container,Fresh Strawberries,IMPORT-013,4.99,Locally grown strawberries
+Fresh Farms,Fresh Farms,,Quart,1,qt,Quart container,Fresh Blueberries,IMPORT-014,6.99,Locally grown blueberries
+Fresh Farms,Fresh Farms,,Head,1,head,Single head,Romaine Lettuce,IMPORT-015,2.49,Fresh romaine lettuce
