@@ -11,6 +11,7 @@ const updateItemSchema = z.object({
   price: z.string().or(z.number()).transform((val) => String(val)).optional(),
   description: z.string().optional(),
   packageId: z.string().uuid().optional().nullable(),
+  externalId: z.string().optional().nullable(),
 });
 
 export async function PATCH(
@@ -46,6 +47,22 @@ export async function PATCH(
         return NextResponse.json(
           { error: "Package not found or unauthorized" },
           { status: 404 }
+        );
+      }
+    }
+
+    if (parsed.data.sku) {
+      const existingItem = await db.query.items.findFirst({
+        where: and(
+          eq(items.accountId, accountId),
+          eq(items.sku, parsed.data.sku)
+        ),
+      });
+
+      if (existingItem && existingItem.id !== params.id) {
+        return NextResponse.json(
+          { error: "An item with this SKU already exists" },
+          { status: 409 }
         );
       }
     }

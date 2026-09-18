@@ -21,6 +21,7 @@ const rowSchema = z.object({
   item_sku: z.string().optional().default(""),
   item_price: z.string().optional().default(""),
   item_description: z.string().optional().default(""),
+  item_external_id: z.string().optional().default(""),
 });
 
 type CsvRow = z.infer<typeof rowSchema>;
@@ -201,6 +202,7 @@ export async function POST(request: NextRequest) {
           itemSku: r.raw.item_sku.trim() || null,
           itemName: r.raw.item_name.trim() || null,
           itemPrice: r.raw.item_price.trim() || null,
+          itemExternalId: r.raw.item_external_id.trim() || null,
           hasBrand: r.hasBrand,
           hasPackage: r.hasPackage,
           hasItem: r.hasItem,
@@ -382,6 +384,7 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
             name: raw.item_name.trim(),
             price: raw.item_price.trim(),
             description: raw.item_description.trim() || null,
+            externalId: raw.item_external_id.trim() || null,
             packageId: packageId,
             updatedAt: new Date(),
           })
@@ -396,6 +399,7 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
             sku: raw.item_sku.trim(),
             price: raw.item_price.trim(),
             description: raw.item_description.trim() || null,
+            externalId: raw.item_external_id.trim() || null,
             packageId: packageId,
           })
           .returning();

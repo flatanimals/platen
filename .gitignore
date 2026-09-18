@@ -34,5 +34,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Drizzle
-drizzle/
+# Drizzle (track migrations, ignore metadata)
+drizzle/meta/

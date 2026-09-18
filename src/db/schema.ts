@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, uuid, decimal, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, uuid, decimal, boolean, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 export const accounts = pgTable("accounts", {
@@ -58,11 +58,15 @@ export const items = pgTable("items", {
     .references(() => packages.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   sku: text("sku").notNull(),
+  externalId: text("external_id"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
   description: text("description"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  accountSkuUnique: uniqueIndex("items_account_id_sku_unique").on(table.accountId, table.sku),
+  externalIdIdx: index("items_external_id_idx").on(table.externalId),
+}));
 
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
