@@ -157,49 +157,63 @@ export default async function ProjectPage({
                 No items in this project yet. Add items from the list.
               </div>
             ) : (
-              <div className="divide-y divide-gray-200">
-                {project.projectItems.map((projectItem) => (
-                  <div
-                    key={projectItem.id}
-                    className="px-6 py-4 flex justify-between items-center"
-                  >
-                    <div>
-                      <p className="font-medium text-gray-900">
-                        {projectItem.item.name}
-                      </p>
-                      <p className="text-sm text-gray-500">
-                        SKU: {projectItem.item.sku} ·{" "}
-                        {retailPriceMap[projectItem.itemId] ? (
-                          <>
-                            <span className="text-green-600 font-medium">
-                              ${parseFloat(retailPriceMap[projectItem.itemId]).toFixed(2)}
-                            </span>
-                            <span className="text-xs text-green-500 ml-1">account</span>
-                            <span className="text-gray-400 ml-2 text-xs">
-                              (catalog: ${parseFloat(projectItem.item.price).toFixed(2)})
-                            </span>
-                          </>
-                        ) : project.customer ? (
-                          <>
-                            <span className="text-amber-600 font-medium">
-                              ${parseFloat(projectItem.item.price).toFixed(2)}
-                            </span>
-                            <span className="text-xs text-amber-500 ml-1">catalog fallback</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>${parseFloat(projectItem.item.price).toFixed(2)}</span>
-                            <span className="text-xs text-gray-400 ml-1">catalog</span>
-                          </>
-                        )}
-                      </p>
+              <div className="p-4 space-y-3">
+                {project.projectItems.map((projectItem) => {
+                  const catalogPrice = parseFloat(projectItem.item.price).toFixed(2);
+                  const retailPrice = retailPriceMap[projectItem.itemId];
+                  const hasRetailPrice = !!retailPrice;
+                  const hasCustomer = !!project.customer;
+                  
+                  return (
+                    <div
+                      key={projectItem.id}
+                      className="flex items-center justify-between px-4 py-3 bg-white border border-gray-200 rounded-lg"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-gray-900">
+                          {projectItem.item.name}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          SKU: {projectItem.item.sku}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4 ml-4">
+                        <div className="text-right">
+                          {hasRetailPrice ? (
+                            <>
+                              <p>
+                                <span className="font-bold text-green-600">
+                                  ${parseFloat(retailPrice).toFixed(2)}
+                                </span>
+                                <span className="text-green-500 ml-1">account</span>
+                              </p>
+                              <p className="text-sm text-gray-500">
+                                catalog: ${catalogPrice}
+                              </p>
+                            </>
+                          ) : hasCustomer ? (
+                            <>
+                              <p>
+                                <span className="font-bold text-amber-600">
+                                  ${catalogPrice}
+                                </span>
+                                <span className="text-amber-500 ml-1">catalog fallback</span>
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-sm text-gray-500">
+                              catalog: ${catalogPrice}
+                            </p>
+                          )}
+                        </div>
+                        <RemoveItemButton
+                          projectId={project.id}
+                          projectItemId={projectItem.id}
+                        />
+                      </div>
                     </div>
-                    <RemoveItemButton
-                      projectId={project.id}
-                      projectItemId={projectItem.id}
-                    />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
