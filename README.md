@@ -92,11 +92,23 @@ npm run db:push
 npm run db:seed
 ```
 
-This creates:
-- Demo account: "Demo Grocery Store"
-- Demo user: `demo@example.com` / `demo123`
-- 10 sample grocery items
-- A "Weekly Sale Tags" project with 5 items
+⚠️ **Warning:** This wipes all existing data and creates fresh demo tenants.
+
+**Multi-tenant demo credentials:**
+
+| Tenant | Email | Password | Use Case |
+|--------|-------|----------|----------|
+| Valley Beverage Distributors | `beer@demo.platen.app` | `demo123` | Beer wholesaler |
+| Quick Mart | `cstore@demo.platen.app` | `demo123` | Convenience store |
+| Fresh Valley Market | `grocery@demo.platen.app` | `demo123` | Grocery store |
+| Premium Spirits Co | `spirits@demo.platen.app` | `demo123` | Wine/spirits distributor |
+
+Each tenant has:
+- Unique catalog (brands, packages, items with UPCs)
+- Retail customers/accounts with per-door pricing
+- Ready-to-preview projects with quantities
+
+See [docs/engineering/demo-seeds.md](docs/engineering/demo-seeds.md) for full demo walkthrough and tenant details.
 
 ### 6. Install Playwright browsers
 
@@ -120,9 +132,9 @@ Open [http://localhost:3847](http://localhost:3847)
 2. Enter your business name, your name, email, and password
 3. The first user becomes the account owner
 
-Or use the demo credentials:
-- Email: `demo@example.com`
-- Password: `demo123`
+Or use any demo credentials (see table above). Recommended for demos:
+- **Beer Distributor:** `beer@demo.platen.app` / `demo123`
+- **Grocery:** `grocery@demo.platen.app` / `demo123`
 
 ### Managing Items
 
