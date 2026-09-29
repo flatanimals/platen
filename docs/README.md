@@ -7,6 +7,7 @@ Single home for Platen product documentation. **Convention:** see [CONVENTIONS.m
 ### Product (Meridian)
 - [Product brief](./product/product-brief.md) — ICP (beer wholesale), journeys, gaps, roadmap, non-goals
 - [Shopify retailer skin PRD](./product/shopify-retailer-skin.md) — Shopify-first v1 scope + acceptance (sprint 2026-09-29)
+- [Shopify catalog field map](./product/shopify-catalog-mapping.md) — Shopify CSV/GraphQL → brand/package/item, header aliases, gaps (Ops)
 
 ### Engineering (Forge)
 - [Engineering assessment](./engineering/engineering-assessment.md) — live app + legacy steal/leave, next bets
