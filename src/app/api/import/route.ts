@@ -63,6 +63,8 @@ interface ParsedRow {
   hasItem: boolean;
   errors: ValidationError[];
   warnings: string[];
+  /** Set when this row's SKU already appeared earlier in the file (first occurrence wins). */
+  duplicateOfRow?: number;
 }
 
 interface ImportResult {
@@ -90,6 +92,7 @@ function parseAndValidateRows(csvContent: string): { rows: ParsedRow[]; parseErr
   }
 
   const rows: ParsedRow[] = [];
+  const seenSkus = new Map<string, number>();
 
   for (let i = 0; i < parseResult.data.length; i++) {
     if (i >= MAX_ROWS) {
@@ -174,6 +177,22 @@ function parseAndValidateRows(csvContent: string): { rows: ParsedRow[]; parseErr
       warnings.push("Item has no package link (will be unassigned)");
     }
 
+    // Duplicate SKU inside one file: the first occurrence wins (matched
+    // case-insensitively, like the upsert key). Later rows are skipped on
+    // import, never written or used as updates (same rule as Shopify, #47).
+    let duplicateOfRow: number | undefined;
+    if (hasItem) {
+      const skuKey = itemSku.toLowerCase();
+      duplicateOfRow = seenSkus.get(skuKey);
+      if (duplicateOfRow !== undefined) {
+        warnings.push(
+          `Duplicate SKU: row ${rowNumber} repeats row ${duplicateOfRow}. Row ${duplicateOfRow} wins; this row is skipped.`
+        );
+      } else {
+        seenSkus.set(skuKey, rowNumber);
+      }
+    }
+
     rows.push({
       rowNumber,
       raw: row,
@@ -182,6 +201,7 @@ function parseAndValidateRows(csvContent: string): { rows: ParsedRow[]; parseErr
       hasItem,
       errors,
       warnings,
+      duplicateOfRow,
     });
   }
 
@@ -270,6 +290,7 @@ export async function POST(request: NextRequest) {
             uniqueItems: totalItems,
             errorCount: allErrors.length,
             warningCount: rows.filter((r) => r.warnings.length > 0).length,
+            duplicateSkuRows: rows.filter((r) => r.duplicateOfRow !== undefined).map((r) => r.rowNumber),
           },
           errors: allErrors,
           canImport: !hasErrors,
@@ -293,7 +314,10 @@ export async function POST(request: NextRequest) {
         }
         return NextResponse.json({
           success: true,
-          result: outcome.result,
+          result: {
+            ...outcome.result,
+            skippedDuplicateSkuRows: rows.filter((r) => r.duplicateOfRow !== undefined).map((r) => r.rowNumber),
+          },
         });
       }
 
@@ -763,7 +787,7 @@ async function performImport(
   };
 
   const priceChanges: PriceChange[] = [];
-  const validRows = rows.filter((r) => r.errors.length === 0);
+  const validRows = rows.filter((r) => r.errors.length === 0 && r.duplicateOfRow === undefined);
 
   const brandCache = new Map<string, string>();
   const packageCache = new Map<string, string>();

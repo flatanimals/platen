@@ -41,7 +41,7 @@ vi.mock("@/db", () => {
 });
 
 import { POST } from "./route";
-import { items as itemsTable } from "@/db/schema";
+import { items as itemsTable, packages as packagesTable } from "@/db/schema";
 
 function request(csv: string, action: "preview" | "import") {
   const form = new FormData();
@@ -172,3 +172,43 @@ qa-dup-b,QA Dup B,QA Goods,active,Title,Default Title,QA-DUP,,11.00`;
     expect(itemWrites).toEqual([["QA-DUP", "QA Dup A", "10.00"]]);
   });
 });
+
+describe("Platen CSV duplicate SKU in one file: first occurrence wins", () => {
+  const csv = `${PLATEN_HEADER}
+Acme,750ml,First,DUP-1,10.00
+Acme,750ml,Other,OTHER-1,5.00
+Acme,1L,Second,DUP-1,11.00
+Acme,1L,Third,dup-1,12.00`;
+
+  it("warns on the later rows with their row numbers in preview", async () => {
+    const preview = await call(csv, "preview");
+    expect(preview.status).toBe(200);
+    expect(preview.body.canImport).toBe(true);
+    expect(preview.body.summary.duplicateSkuRows).toEqual([4, 5]);
+    const byRow = Object.fromEntries(
+      preview.body.preview.map((r: { rowNumber: number; status: string; warnings: string[] }) => [r.rowNumber, r])
+    );
+    expect(byRow[2].status).toBe("ok");
+    expect(byRow[4].status).toBe("warning");
+    expect(byRow[4].warnings).toContain("Duplicate SKU: row 4 repeats row 2. Row 2 wins; this row is skipped.");
+    expect(byRow[5].warnings).toContain("Duplicate SKU: row 5 repeats row 2. Row 2 wins; this row is skipped.");
+  });
+
+  it("writes only the first occurrence and never uses a duplicate as an update", async () => {
+    const imported = await call(csv, "import");
+    expect(imported.status).toBe(200);
+    expect(imported.body.result.items).toMatchObject({ created: 2, updated: 0, pricesChanged: 0 });
+    expect(imported.body.result.skippedDuplicateSkuRows).toEqual([4, 5]);
+    const itemWrites = written
+      .filter((w) => w.table === itemsTable)
+      .map((w) => [w.values.sku, w.values.name, w.values.price]);
+    expect(itemWrites).toEqual([
+      ["DUP-1", "First", "10.00"],
+      ["OTHER-1", "Other", "5.00"],
+    ]);
+    // The duplicate rows' package ("1L") is never created either.
+    const packageNames = written.filter((w) => w.table === packagesTable).map((w) => w.values.name);
+    expect(packageNames).toEqual(["750ml"]);
+  });
+});
+
