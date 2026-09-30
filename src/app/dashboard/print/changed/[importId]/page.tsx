@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ChangedPricesReview } from "./ChangedPricesReview";
 import { mapProjectItemToTagData } from "@/lib/templates/tag-data";
 import { pricesChangedText } from "@/lib/import-result";
+import { loadDoorPricesByStore } from "@/lib/store-prices";
 
 export default async function PrintChangedPage({
   params,
@@ -86,6 +87,11 @@ export default async function PrintChangedPage({
     orderBy: [asc(customers.name)],
   });
 
+  const doorPrices = await loadDoorPricesByStore(
+    accountId,
+    priceChanges.map((pc) => pc.itemId),
+  );
+
   const baselineDate = lastProject
     ? lastProject.createdAt.toLocaleDateString("en-US", {
         month: "short",
@@ -135,6 +141,7 @@ export default async function PrintChangedPage({
           priceChanges={priceChanges}
           baselineDate={baselineDate}
           stores={stores}
+          doorPrices={doorPrices}
         />
       )}
     </div>

@@ -27,3 +27,24 @@ export async function loadStorePrices(
   for (const r of rows) priceMap[r.itemId] = r.price;
   return { priceMap, found: rows.length };
 }
+
+export type DoorPricesByStore = Record<string, Record<string, string>>;
+
+/**
+ * Door prices for every store of the tenant, keyed customerId → itemId → price.
+ * Used by the Print changed review (#55 §7) so picking an account can show what will print.
+ * Retailer tenants get nothing, same rule as loadStorePrices.
+ */
+export async function loadDoorPricesByStore(
+  accountId: string,
+  itemIds: string[]
+): Promise<DoorPricesByStore> {
+  if (itemIds.length === 0) return {};
+  if ((await getSkin(accountId)) === "retailer") return {};
+  const rows = await db.query.retails.findMany({
+    where: and(eq(retails.accountId, accountId), inArray(retails.itemId, itemIds)),
+  });
+  const out: DoorPricesByStore = {};
+  for (const r of rows) (out[r.customerId] ??= {})[r.itemId] = r.price;
+  return out;
+}

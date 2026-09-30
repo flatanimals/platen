@@ -67,7 +67,7 @@ const DISTRIBUTOR: Terms = {
   setPricesFor: "Set door-specific prices for",
   backToAccount: "Back to Account",
   storePricing: true,
-  pickerFootnote: "Prices shown are catalog prices. Picking an account never changes them here; its door prices, where set, print on its tags.",
+  pickerFootnote: "Prices shown are catalog prices. If the account has its own door price for an item, that price prints and the row is marked.",
   pickerNoneOption: "No account (catalog prices)",
 };
 

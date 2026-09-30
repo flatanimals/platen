@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { printTheseLabel } from "@/lib/import-result";
 import { useTerms } from "@/components/TermsProvider";
+import { defaultSelection, doorRow } from "@/lib/door-price-row";
+import type { DoorPricesByStore } from "@/lib/store-prices";
 
 interface PriceChange {
   id: string;
@@ -26,6 +28,8 @@ interface ChangedPricesReviewProps {
   priceChanges: PriceChange[];
   baselineDate: string | null;
   stores: { id: string; name: string }[];
+  /** Distributor door prices by account (#55 §7); empty for retailers. */
+  doorPrices: DoorPricesByStore;
 }
 
 export function ChangedPricesReview({
@@ -33,6 +37,7 @@ export function ChangedPricesReview({
   priceChanges,
   baselineDate,
   stores,
+  doorPrices,
 }: ChangedPricesReviewProps) {
   const router = useRouter();
   const t = useTerms();
@@ -40,14 +45,19 @@ export function ChangedPricesReview({
   const [storeId, setStoreId] = useState(
     stores.length === 1 ? stores[0].id : "",
   );
-  const [selectedItems, setSelectedItems] = useState<Set<string>>(
-    new Set(
-      priceChanges
-        .filter((pc) => !pc.hasNoPrice)
-        .map((pc) => pc.itemId)
-    )
+  const [selectedItems, setSelectedItems] = useState<Set<string>>(() =>
+    defaultSelection(priceChanges, doorPrices[storeId])
   );
   const [includeNew, setIncludeNew] = useState(true);
+  const storeDoorPrices = storeId ? doorPrices[storeId] : undefined;
+
+  // Picking an account resets the checks: rows whose door price is unchanged start unchecked.
+  const changeStore = (id: string) => {
+    setStoreId(id);
+    const next = defaultSelection(priceChanges, id ? doorPrices[id] : undefined);
+    if (!includeNew) for (const pc of priceChanges) if (pc.isNew) next.delete(pc.itemId);
+    setSelectedItems(next);
+  };
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +166,7 @@ export function ChangedPricesReview({
                 {t.account}:
                 <select
                   value={storeId}
-                  onChange={(e) => setStoreId(e.target.value)}
+                  onChange={(e) => changeStore(e.target.value)}
                   className="px-2 py-1 border border-gray-300 rounded bg-white"
                   aria-label={t.projectPicker}
                 >
@@ -289,6 +299,18 @@ export function ChangedPricesReview({
                         )}
                       </span>
                     </div>
+                    {(() => {
+                      const door = doorRow(pc.itemId, storeDoorPrices, pc.isNew);
+                      if (!door.doorPrice) return null;
+                      return (
+                        <div className="text-xs text-gray-600 mt-0.5">
+                          Prints {formatPrice(door.doorPrice)}
+                          {door.doorUnchanged && (
+                            <span className="ml-1 text-gray-500">· door price unchanged</span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-4 py-3">
                     {!pc.hasNoPrice && pc.isNew && (

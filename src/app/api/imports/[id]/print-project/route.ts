@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { imports, importPriceChanges, projects, projectItems, items, customers } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { getTerms } from "@/lib/skin";
 
 const createProjectSchema = z.object({
   itemIds: z.array(z.string().uuid()).min(1, "At least one item is required"),
@@ -53,7 +54,9 @@ export async function POST(
         columns: { id: true },
       });
       if (!store) {
-        return NextResponse.json({ error: "Store not found" }, { status: 400 });
+        // "Account not found" for distributors, "Store not found" for retailers.
+        const t = await getTerms(accountId).catch(() => null);
+        return NextResponse.json({ error: `${t?.account ?? "Store"} not found` }, { status: 400 });
       }
     }
 
