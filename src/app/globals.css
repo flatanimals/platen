@@ -2,22 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --ink: #0B1F2A;
+  --paper: #F4F1EA;
+  --metal: #D6D2C8;
+  --slate: #5C6670;
+  --press: #C45C26;
+  --proof: #1F6B4A;
+  --fault: #A33B2B;
+  --warn: #A67C2D;
+  --surface: #FFFFFF;
+  --surface-2: #EEEBE3;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 @layer base {
@@ -36,5 +41,19 @@ body {
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+}
+
+@layer components {
+  .btn-press {
+    @apply bg-press text-white font-semibold px-6 py-3 rounded-lg hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-press focus:ring-offset-2;
+  }
+  
+  .btn-ink {
+    @apply bg-ink text-white font-medium px-6 py-3 rounded-lg hover:bg-opacity-90 transition-colors focus:outline-none focus:ring-2 focus:ring-ink focus:ring-offset-2;
+  }
+  
+  .btn-outline {
+    @apply border-2 border-ink text-ink font-medium px-6 py-3 rounded-lg hover:bg-ink hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-ink focus:ring-offset-2;
   }
 }
