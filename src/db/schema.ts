@@ -251,3 +251,6 @@ export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type ProjectItem = typeof projectItems.$inferSelect;
 export type NewProjectItem = typeof projectItems.$inferInsert;
+
+// Re-export jobs schema for unified access
+export { jobs, type JobRecord, type NewJobRecord } from "@/lib/jobs/schema";
