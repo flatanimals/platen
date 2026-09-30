@@ -7,6 +7,7 @@ const STORE = "33333333-3333-4333-8333-333333333333";
 
 const customersFindFirst = vi.fn();
 const projectValues = vi.fn();
+const sameDayNames = vi.fn(async () => [] as { name: string }[]);
 vi.mock("@/lib/auth", () => ({ auth: async () => ({ user: { accountId: "acc-1" } }) }));
 vi.mock("@/db", () => ({
   db: {
@@ -16,6 +17,7 @@ vi.mock("@/db", () => ({
       items: { findMany: async () => [{ id: ITEM }] },
       customers: { findFirst: (...a: unknown[]) => customersFindFirst(...a) },
     },
+    select: () => ({ from: () => ({ where: () => sameDayNames() }) }),
     insert: () => ({
       values: (v: unknown) => {
         projectValues(v);
@@ -58,5 +60,15 @@ describe("Print changed store picker (#55)", () => {
     expect(res.status).toBe(200);
     expect(projectValues.mock.calls[0][0]).toMatchObject({ customerId: null });
     expect(customersFindFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("default project name (#55 §6)", () => {
+  it("adds (2) when the same-day default name is taken", async () => {
+    customersFindFirst.mockResolvedValue(undefined);
+    const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    sameDayNames.mockResolvedValueOnce([{ name: `Changed prices · ${today}` }]);
+    await call({ itemIds: [ITEM] });
+    expect(projectValues.mock.calls[0][0]).toMatchObject({ name: `Changed prices · ${today} (2)` });
   });
 });

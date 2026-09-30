@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { changedLine, printTheseLabel } from "./import-result";
+import { changedLine, printTheseLabel, uniqueProjectName } from "./import-result";
 
 describe("changedLine (#55)", () => {
   it("adds the new count when there are new items", () => {
@@ -16,6 +16,18 @@ describe("changedLine (#55)", () => {
     expect(printTheseLabel(3)).toBe("Print these 3");
   });
   it("reads zero changed with only new items", () => {
-    expect(changedLine({ created: 4 })).toBe("0 prices changed · 4 new");
+    expect(changedLine({ created: 4 })).toBe("4 new products");
+    expect(changedLine({ created: 1, pricesChanged: 0 })).toBe("1 new product");
+  });
+});
+
+describe("uniqueProjectName", () => {
+  it("keeps the base name when it is free", () => {
+    expect(uniqueProjectName("Changed prices · Sep 30", ["Other"])).toBe("Changed prices · Sep 30");
+  });
+  it("adds (2), then the next free number", () => {
+    const base = "Changed prices · Sep 30";
+    expect(uniqueProjectName(base, [base])).toBe(`${base} (2)`);
+    expect(uniqueProjectName(base, [base, `${base} (2)`, `${base} (3)`])).toBe(`${base} (4)`);
   });
 });

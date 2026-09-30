@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChangedPricesReview } from "./ChangedPricesReview";
 import { mapProjectItemToTagData } from "@/lib/templates/tag-data";
-import { pricesChangedText } from "@/lib/import-result";
+import { changedLine } from "@/lib/import-result";
 import { loadDoorPricesByStore } from "@/lib/store-prices";
 
 export default async function PrintChangedPage({
@@ -111,8 +111,7 @@ export default async function PrintChangedPage({
             <span>Changed Prices</span>
           </div>
           <h1 className="text-2xl font-bold text-gray-900">
-            {pricesChangedText(changedCount)}
-            {newCount > 0 && <> · {newCount} new</>}
+            {changedLine({ created: newCount, pricesChanged: changedCount })}
             {baselineDate && (
               <span className="text-gray-500 font-normal text-lg ml-2">
                 since {baselineDate}

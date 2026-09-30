@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { imports, importPriceChanges, projects, projectItems, items, customers } from "@/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, like } from "drizzle-orm";
+import { uniqueProjectName } from "@/lib/import-result";
 import { z } from "zod";
 import { getTerms } from "@/lib/skin";
 
@@ -95,7 +96,15 @@ export async function POST(
       month: "short",
       day: "numeric",
     });
-    const projectName = name || `Changed prices · ${dateStr}`;
+    let projectName = name;
+    if (!projectName) {
+      const base = `Changed prices · ${dateStr}`;
+      const sameDay = await db
+        .select({ name: projects.name })
+        .from(projects)
+        .where(and(eq(projects.accountId, accountId), like(projects.name, `${base}%`)));
+      projectName = uniqueProjectName(base, sameDay.map((p) => p.name));
+    }
 
     const [project] = await db
       .insert(projects)
