@@ -11,7 +11,7 @@
  * - Vendor → brand (blank → "Unbranded")
  * - Option values → package (Default Title → no package)
  * - One item per variant
- * - SKU → sku (fallback: barcode, then handle+options)
+ * - SKU → sku (blank: hidden key from barcode, then handle+options; skuGenerated=true)
  * - Upsert key order: SKU, barcode, handle+options
  */
 
@@ -544,7 +544,10 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
 
     if (!sku) {
       if (parsedBarcode) {
+        // #51: the barcode becomes a hidden internal key only. It is stored
+        // as items.upc for matching and is never shown or printed as the SKU.
         sku = parsedBarcode;
+        skuGenerated = true;
         skuSource = "barcode";
       } else {
         sku = generateFallbackKey(row.handle, optionValues);
@@ -619,9 +622,6 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
       const itemWarnings: string[] = [...variant.warnings];
       if (variant.skuGenerated) {
         itemWarnings.push("SKU was auto-generated");
-      }
-      if (variant.skuSource === "barcode") {
-        itemWarnings.push("SKU derived from barcode");
       }
 
       result.items.push({

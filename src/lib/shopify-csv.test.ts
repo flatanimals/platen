@@ -226,14 +226,15 @@ cotton-tee,,,Size,Small,Color,Black,TEE-S-B,24.99,active`;
   });
 
   describe("blank SKU handling", () => {
-    it("uses barcode as SKU when Variant SKU is blank but barcode exists", () => {
+    it("uses barcode as a hidden key (never a visible SKU) when Variant SKU is blank (#51)", () => {
       const csv = `Handle,Title,Vendor,Option1 Value,Variant SKU,Variant Price,Variant Barcode,Status
 my-product,My Product,Test Vendor,Small,,19.99,123456789012,active`;
 
       const result = parseShopifyCsv(csv);
 
-      expect(result.products[0].variants[0].skuGenerated).toBe(false);
+      expect(result.products[0].variants[0].skuGenerated).toBe(true);
       expect(result.products[0].variants[0].skuSource).toBe("barcode");
+      expect(result.products[0].variants[0].barcode).toBe("123456789012");
       expect(result.products[0].variants[0].sku).toBe("123456789012");
     });
 
@@ -521,15 +522,17 @@ with-sku,Product With SKU,Vendor,Small,REAL-SKU-001,19.99,active`;
     expect(parseResult.items[0].skuGenerated).toBe(false);
   });
 
-  it("sets skuGenerated=false when SKU derived from barcode", () => {
+  it("marks a barcode-derived key as generated so it is hidden and flagged (#51)", () => {
     const csv = `Handle,Title,Vendor,Option1 Value,Variant SKU,Variant Barcode,Variant Price,Status
 no-sku-with-barcode,Product,,Small,,123456789012,19.99,active`;
 
     const parseResult = parseShopifyCsv(csv);
     const transformed = transformShopifyToPlaten(parseResult);
 
-    expect(transformed.rows[0].item_sku_generated).toBe(false);
+    expect(transformed.rows[0].item_sku_generated).toBe(true);
     expect(transformed.rows[0].item_sku).toBe("123456789012");
+    expect(transformed.rows[0].item_upc).toBe("123456789012");
+    expect(parseResult.items[0].warnings).not.toContain("SKU derived from barcode");
     expect(parseResult.items[0].skuSource).toBe("barcode");
   });
 });
