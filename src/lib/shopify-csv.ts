@@ -1,0 +1,645 @@
+/**
+ * Shopify CSV Import Parser
+ *
+ * Parses standard Shopify Admin → Products → Export CSV files and maps them
+ * to Platen's catalog model (brands → packages → items).
+ *
+ * Supports both current Shopify export headers (URL handle, SKU, Barcodes, Price)
+ * and legacy headers (Handle, Variant SKU, Variant Barcode, Variant Price).
+ *
+ * Mapping rules (from PRD §4 and field map §3):
+ * - Vendor → brand (blank → "Unbranded")
+ * - Option values → package (Default Title → no package)
+ * - One item per variant
+ * - SKU → sku (fallback: barcode, then handle+options)
+ * - Upsert key order: SKU, barcode, handle+options
+ */
+
+import Papa from "papaparse";
+
+const HEADER_ALIASES: Record<string, string[]> = {
+  handle: ["url handle", "handle"],
+  title: ["title"],
+  vendor: ["vendor"],
+  status: ["status"],
+  option1_name: ["option1 name"],
+  option1_value: ["option1 value"],
+  option2_name: ["option2 name"],
+  option2_value: ["option2 value"],
+  option3_name: ["option3 name"],
+  option3_value: ["option3 value"],
+  sku: ["sku", "variant sku"],
+  barcode: ["barcodes", "barcode", "variant barcode"],
+  price: ["price", "variant price"],
+  compare_at_price: ["compare-at price", "variant compare at price"],
+  gift_card: ["gift card"],
+  image_src: ["product image url", "image src"],
+  variant_image: ["variant image url", "variant image"],
+};
+
+export interface NormalizedRow {
+  handle: string;
+  title: string;
+  vendor: string;
+  status: string;
+  option1_name: string;
+  option1_value: string;
+  option2_name: string;
+  option2_value: string;
+  option3_name: string;
+  option3_value: string;
+  sku: string;
+  barcode: string;
+  price: string;
+  compare_at_price: string;
+  gift_card: string;
+  image_src: string;
+  variant_image: string;
+}
+
+export interface ParsedShopifyProduct {
+  handle: string;
+  title: string;
+  vendor: string;
+  status: "active" | "draft" | "archived";
+  variants: ParsedShopifyVariant[];
+}
+
+export interface ParsedShopifyVariant {
+  rowNumber: number;
+  sku: string;
+  skuGenerated: boolean;
+  skuSource: "sku" | "barcode" | "generated";
+  optionValues: string[];
+  price: string;
+  compareAtPrice: string | null;
+  barcode: string | null;
+  externalId: string;
+}
+
+export interface ShopifyMappedItem {
+  name: string;
+  sku: string;
+  skuGenerated: boolean;
+  skuSource: "sku" | "barcode" | "generated";
+  price: string;
+  compareAtPrice: string | null;
+  upc: string | null;
+  externalId: string;
+  packageName: string | null;
+  brandName: string;
+  sourceRowNumber: number;
+  status: "active" | "draft" | "archived";
+  warnings: string[];
+}
+
+export interface ShopifyParseResult {
+  products: ParsedShopifyProduct[];
+  items: ShopifyMappedItem[];
+  parseErrors: string[];
+  warnings: ShopifyWarning[];
+  skipped: SkippedRow[];
+  flagged: FlaggedRow[];
+  detectedFormat: "current" | "legacy";
+}
+
+export interface ShopifyWarning {
+  rowNumber: number;
+  message: string;
+}
+
+export interface SkippedRow {
+  rowNumber: number;
+  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only";
+  handle: string;
+  title?: string;
+}
+
+export interface FlaggedRow {
+  rowNumber: number;
+  reason: "no_sku" | "no_barcode" | "odd_barcode";
+  handle: string;
+  sku?: string;
+}
+
+const DEFAULT_BRAND = "Unbranded";
+
+function normalizeHeader(header: string): string {
+  return header.toLowerCase().trim();
+}
+
+function buildHeaderMap(headers: string[]): Map<string, string> {
+  const headerMap = new Map<string, string>();
+  const normalizedHeaders = headers.map(normalizeHeader);
+
+  for (const [canonical, aliases] of Object.entries(HEADER_ALIASES)) {
+    for (const alias of aliases) {
+      const idx = normalizedHeaders.indexOf(alias);
+      if (idx !== -1) {
+        headerMap.set(canonical, headers[idx]);
+        break;
+      }
+    }
+  }
+
+  return headerMap;
+}
+
+function getValue(row: Record<string, string>, headerMap: Map<string, string>, field: string): string {
+  const header = headerMap.get(field);
+  if (!header) return "";
+  return (row[header] || "").trim();
+}
+
+/**
+ * Detects if CSV content is in Shopify export format by checking for key columns.
+ * Supports both current (URL handle, SKU, Barcodes, Price) and legacy headers.
+ */
+export function isShopifyFormat(csvContent: string): boolean {
+  const firstLine = csvContent.split("\n")[0];
+  const columns = normalizeHeader(firstLine);
+
+  const currentFormatCols = ["url handle", "sku", "barcodes", "price"];
+  const legacyFormatCols = ["handle", "variant sku", "variant price", "variant barcode"];
+
+  const currentMatches = currentFormatCols.filter((col) => columns.includes(col)).length;
+  const legacyMatches = legacyFormatCols.filter((col) => columns.includes(col)).length;
+
+  return currentMatches >= 3 || legacyMatches >= 3;
+}
+
+/**
+ * Detects which header format is used
+ */
+export function detectFormat(csvContent: string): "current" | "legacy" {
+  const firstLine = csvContent.split("\n")[0];
+  const columns = normalizeHeader(firstLine);
+
+  if (columns.includes("url handle") || (columns.includes("sku") && !columns.includes("variant sku"))) {
+    return "current";
+  }
+  return "legacy";
+}
+
+/**
+ * Generates a stable fallback identifier from handle and option values
+ */
+export function generateFallbackKey(handle: string, optionValues: string[]): string {
+  const cleanHandle = handle
+    .replace(/[^a-zA-Z0-9]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 20)
+    .toUpperCase();
+
+  const filtered = optionValues.filter((v) => v && v !== "Default Title");
+  if (filtered.length === 0) {
+    return `${cleanHandle}-DEFAULT`;
+  }
+
+  const optionPart = filtered
+    .map((v) =>
+      v
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .slice(0, 8)
+        .toUpperCase()
+    )
+    .join("-");
+
+  return `${cleanHandle}-${optionPart}`.slice(0, 50);
+}
+
+/**
+ * Generates external_id from handle and option values for stable re-import
+ */
+export function generateExternalId(handle: string, optionValues: string[]): string {
+  const filtered = optionValues.filter((v) => v && v !== "Default Title");
+  if (filtered.length === 0) {
+    return `shopify:${handle}`;
+  }
+  return `shopify:${handle}:${filtered.join(":")}`;
+}
+
+/**
+ * Builds item name from product title and option values.
+ * Appends option values only when they are not "Default Title".
+ */
+export function buildItemName(title: string, optionValues: string[]): string {
+  const filtered = optionValues.filter((v) => v && v !== "Default Title");
+  if (filtered.length === 0) {
+    return title;
+  }
+  return `${title} - ${filtered.join(" / ")}`;
+}
+
+/**
+ * Builds package name from option values.
+ * Returns null if all options are empty or "Default Title" (no package).
+ */
+export function buildPackageName(optionValues: string[]): string | null {
+  const filtered = optionValues.filter((v) => v && v !== "Default Title");
+  if (filtered.length === 0) {
+    return null;
+  }
+  return filtered.join(" / ");
+}
+
+/**
+ * Parse status field from Shopify export
+ */
+function parseStatus(status: string | undefined): "active" | "draft" | "archived" {
+  const normalized = (status || "").toLowerCase().trim();
+  if (normalized === "draft") return "draft";
+  if (normalized === "archived") return "archived";
+  return "active";
+}
+
+/**
+ * Parses the Barcodes field which can contain multiple typed barcodes.
+ * Format: "upc:123456789012;gtin:456;internal" or just "123456789012"
+ * Returns the first UPC, then first GTIN, then first all-digit value.
+ */
+export function parseBarcode(barcodeField: string): { value: string | null; flagged: boolean } {
+  if (!barcodeField) {
+    return { value: null, flagged: false };
+  }
+
+  const parts = barcodeField.split(";").map((p) => p.trim()).filter(Boolean);
+
+  let upcValue: string | null = null;
+  let gtinValue: string | null = null;
+  let untypedDigitValue: string | null = null;
+
+  for (const part of parts) {
+    const unescaped = part.replace(/\\;/g, ";").replace(/\\:/g, ":");
+
+    if (unescaped.toLowerCase().startsWith("upc:")) {
+      if (!upcValue) {
+        upcValue = unescaped.slice(4).trim();
+      }
+    } else if (unescaped.toLowerCase().startsWith("gtin:")) {
+      if (!gtinValue) {
+        gtinValue = unescaped.slice(5).trim();
+      }
+    } else if (/^\d+$/.test(unescaped)) {
+      if (!untypedDigitValue) {
+        untypedDigitValue = unescaped;
+      }
+    }
+  }
+
+  const value = upcValue || gtinValue || untypedDigitValue;
+  const flagged = !value && barcodeField.length > 0;
+
+  return { value, flagged };
+}
+
+/**
+ * Checks if a row is an image-only row (no variant data).
+ * Image-only rows have a handle but no Title (continuation row), no price, no SKU, no barcode,
+ * and typically have an image URL. They exist only to add additional product images.
+ */
+function isImageOnlyRow(row: NormalizedRow, isFirstRowForHandle: boolean): boolean {
+  if (isFirstRowForHandle) {
+    return false;
+  }
+
+  const hasNoPrice = !row.price;
+  const hasNoSku = !row.sku;
+  const hasNoBarcode = !row.barcode;
+  const hasNoOptions = !row.option1_value && !row.option2_value && !row.option3_value;
+
+  return hasNoPrice && hasNoSku && hasNoBarcode && hasNoOptions;
+}
+
+/**
+ * Main parser: takes Shopify CSV content and returns structured data
+ */
+export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
+  const result: ShopifyParseResult = {
+    products: [],
+    items: [],
+    parseErrors: [],
+    warnings: [],
+    skipped: [],
+    flagged: [],
+    detectedFormat: detectFormat(csvContent),
+  };
+
+  const parseResult = Papa.parse<Record<string, string>>(csvContent, {
+    header: true,
+    skipEmptyLines: true,
+  });
+
+  if (parseResult.errors.length > 0) {
+    parseResult.errors.forEach((err) => {
+      result.parseErrors.push(`Row ${err.row}: ${err.message}`);
+    });
+  }
+
+  if (parseResult.data.length === 0) {
+    result.parseErrors.push("No data rows found in CSV");
+    return result;
+  }
+
+  const headers = parseResult.meta.fields || [];
+  const headerMap = buildHeaderMap(headers);
+
+  const productMap = new Map<string, ParsedShopifyProduct>();
+  let currentProduct: ParsedShopifyProduct | null = null;
+  let currentVendor = "";
+  let currentStatus: "active" | "draft" | "archived" = "active";
+
+  for (let i = 0; i < parseResult.data.length; i++) {
+    const rawRow = parseResult.data[i];
+    const rowNumber = i + 2;
+
+    const row: NormalizedRow = {
+      handle: getValue(rawRow, headerMap, "handle"),
+      title: getValue(rawRow, headerMap, "title"),
+      vendor: getValue(rawRow, headerMap, "vendor"),
+      status: getValue(rawRow, headerMap, "status"),
+      option1_name: getValue(rawRow, headerMap, "option1_name"),
+      option1_value: getValue(rawRow, headerMap, "option1_value"),
+      option2_name: getValue(rawRow, headerMap, "option2_name"),
+      option2_value: getValue(rawRow, headerMap, "option2_value"),
+      option3_name: getValue(rawRow, headerMap, "option3_name"),
+      option3_value: getValue(rawRow, headerMap, "option3_value"),
+      sku: getValue(rawRow, headerMap, "sku"),
+      barcode: getValue(rawRow, headerMap, "barcode"),
+      price: getValue(rawRow, headerMap, "price"),
+      compare_at_price: getValue(rawRow, headerMap, "compare_at_price"),
+      gift_card: getValue(rawRow, headerMap, "gift_card"),
+      image_src: getValue(rawRow, headerMap, "image_src"),
+      variant_image: getValue(rawRow, headerMap, "variant_image"),
+    };
+
+    if (!row.handle) {
+      result.warnings.push({ rowNumber, message: "Empty handle - row skipped" });
+      continue;
+    }
+
+    const isFirstRowForHandle = !!row.title;
+
+    if (isFirstRowForHandle) {
+      currentVendor = row.vendor;
+      currentStatus = parseStatus(row.status);
+
+      currentProduct = {
+        handle: row.handle,
+        title: row.title,
+        vendor: currentVendor || DEFAULT_BRAND,
+        status: currentStatus,
+        variants: [],
+      };
+      productMap.set(row.handle, currentProduct);
+    } else {
+      currentProduct = productMap.get(row.handle) || null;
+      if (!currentProduct) {
+        result.warnings.push({
+          rowNumber,
+          message: `No parent product found for handle "${row.handle}" - row skipped`,
+        });
+        continue;
+      }
+    }
+
+    if (isImageOnlyRow(row, isFirstRowForHandle)) {
+      result.skipped.push({
+        rowNumber,
+        reason: "image_only",
+        handle: row.handle,
+        title: currentProduct.title,
+      });
+      continue;
+    }
+
+    if (row.gift_card && row.gift_card.toLowerCase() === "true") {
+      result.skipped.push({
+        rowNumber,
+        reason: "gift_card",
+        handle: row.handle,
+        title: currentProduct.title,
+      });
+      continue;
+    }
+
+    if (currentProduct.status === "draft") {
+      result.skipped.push({
+        rowNumber,
+        reason: "draft",
+        handle: row.handle,
+        title: currentProduct.title,
+      });
+      continue;
+    }
+
+    if (currentProduct.status === "archived") {
+      result.skipped.push({
+        rowNumber,
+        reason: "archived",
+        handle: row.handle,
+        title: currentProduct.title,
+      });
+      continue;
+    }
+
+    if (!row.price) {
+      result.skipped.push({
+        rowNumber,
+        reason: "no_price",
+        handle: row.handle,
+        title: currentProduct.title,
+      });
+      continue;
+    }
+
+    const optionValues = [row.option1_value, row.option2_value, row.option3_value];
+
+    const { value: parsedBarcode, flagged: barcodeFlag } = parseBarcode(row.barcode);
+
+    let sku = row.sku;
+    let skuGenerated = false;
+    let skuSource: "sku" | "barcode" | "generated" = "sku";
+
+    if (!sku) {
+      result.flagged.push({
+        rowNumber,
+        reason: "no_sku",
+        handle: row.handle,
+      });
+
+      if (parsedBarcode) {
+        sku = parsedBarcode;
+        skuSource = "barcode";
+      } else {
+        sku = generateFallbackKey(row.handle, optionValues);
+        skuGenerated = true;
+        skuSource = "generated";
+      }
+    }
+
+    if (!parsedBarcode) {
+      result.flagged.push({
+        rowNumber,
+        reason: "no_barcode",
+        handle: row.handle,
+        sku,
+      });
+    } else if (barcodeFlag) {
+      result.flagged.push({
+        rowNumber,
+        reason: "odd_barcode",
+        handle: row.handle,
+        sku,
+      });
+    }
+
+    currentProduct.variants.push({
+      rowNumber,
+      sku,
+      skuGenerated,
+      skuSource,
+      optionValues,
+      price: row.price,
+      compareAtPrice: row.compare_at_price || null,
+      barcode: parsedBarcode,
+      externalId: generateExternalId(row.handle, optionValues),
+    });
+  }
+
+  result.products = Array.from(productMap.values()).filter((p) => p.variants.length > 0);
+
+  for (const product of result.products) {
+    const brandName = product.vendor || DEFAULT_BRAND;
+    const packageName = buildPackageName(product.variants[0]?.optionValues || []);
+
+    for (const variant of product.variants) {
+      const itemWarnings: string[] = [];
+      if (variant.skuGenerated) {
+        itemWarnings.push("SKU was auto-generated");
+      }
+      if (variant.skuSource === "barcode") {
+        itemWarnings.push("SKU derived from barcode");
+      }
+
+      result.items.push({
+        name: buildItemName(product.title, variant.optionValues),
+        sku: variant.sku,
+        skuGenerated: variant.skuGenerated,
+        skuSource: variant.skuSource,
+        price: variant.price,
+        compareAtPrice: variant.compareAtPrice,
+        upc: variant.barcode,
+        externalId: variant.externalId,
+        packageName: buildPackageName(variant.optionValues),
+        brandName,
+        sourceRowNumber: variant.rowNumber,
+        status: product.status,
+        warnings: itemWarnings,
+      });
+    }
+  }
+
+  return result;
+}
+
+export interface ShopifyImportSummary {
+  totalProducts: number;
+  totalVariants: number;
+  uniqueBrands: number;
+  skippedCount: number;
+  skippedByReason: {
+    draft: number;
+    archived: number;
+    no_price: number;
+    gift_card: number;
+    image_only: number;
+  };
+  flaggedCount: number;
+  flaggedByReason: {
+    no_sku: number;
+    no_barcode: number;
+    odd_barcode: number;
+  };
+}
+
+export function computeSummary(result: ShopifyParseResult): ShopifyImportSummary {
+  const brands = new Set(result.items.map((i) => i.brandName.toLowerCase()));
+
+  const skippedByReason = {
+    draft: 0,
+    archived: 0,
+    no_price: 0,
+    gift_card: 0,
+    image_only: 0,
+  };
+  for (const s of result.skipped) {
+    skippedByReason[s.reason]++;
+  }
+
+  const flaggedByReason = {
+    no_sku: 0,
+    no_barcode: 0,
+    odd_barcode: 0,
+  };
+  for (const f of result.flagged) {
+    flaggedByReason[f.reason]++;
+  }
+
+  return {
+    totalProducts: result.products.length,
+    totalVariants: result.items.length,
+    uniqueBrands: brands.size,
+    skippedCount: result.skipped.length,
+    skippedByReason,
+    flaggedCount: result.flagged.length,
+    flaggedByReason,
+  };
+}
+
+export interface PlatenImportRow {
+  brand_name: string;
+  package_name: string;
+  item_name: string;
+  item_sku: string;
+  item_sku_generated: boolean;
+  item_price: string;
+  item_compare_at_price: string;
+  item_upc: string;
+  item_external_id: string;
+}
+
+export interface ShopifyToPlatenResult {
+  rows: PlatenImportRow[];
+  summary: ShopifyImportSummary;
+  skipped: SkippedRow[];
+  flagged: FlaggedRow[];
+  detectedFormat: "current" | "legacy";
+}
+
+export function transformShopifyToPlaten(parseResult: ShopifyParseResult): ShopifyToPlatenResult {
+  const rows: PlatenImportRow[] = [];
+
+  for (const item of parseResult.items) {
+    rows.push({
+      brand_name: item.brandName,
+      package_name: item.packageName || "",
+      item_name: item.name,
+      item_sku: item.sku,
+      item_sku_generated: item.skuGenerated,
+      item_price: item.price,
+      item_compare_at_price: item.compareAtPrice || "",
+      item_upc: item.upc || "",
+      item_external_id: item.externalId,
+    });
+  }
+
+  return {
+    rows,
+    summary: computeSummary(parseResult),
+    skipped: parseResult.skipped,
+    flagged: parseResult.flagged,
+    detectedFormat: parseResult.detectedFormat,
+  };
+}

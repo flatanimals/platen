@@ -12,6 +12,7 @@
  * 2. C-Store (Quick Mart)
  * 3. Grocery (Fresh Valley Market)
  * 4. Wine & Spirits (Premium Spirits Co)
+ * 5. Shopify Retailer (Trendy Threads)
  * 
  * See docs/engineering/demo-seeds.md for full documentation.
  */

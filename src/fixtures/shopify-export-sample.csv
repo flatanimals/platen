@@ -1,0 +1,33 @@
+Handle,Title,Body (HTML),Vendor,Type,Tags,Option1 Name,Option1 Value,Option2 Name,Option2 Value,Variant SKU,Variant Price,Variant Compare At Price,Variant Barcode,Image Src,Gift Card,Status
+classic-cotton-tee,Classic Cotton Tee,"<p>Our best-selling basic cotton t-shirt.</p>",Threads & Co,Clothing,"cotton, basics, t-shirt",Size,Small,Color,White,TCT-S-WHT,24.99,29.99,123456789012,https://example.com/tee-white-s.jpg,false,active
+classic-cotton-tee,,,,,,Size,Small,Color,Black,TCT-S-BLK,24.99,29.99,123456789013,,false,active
+classic-cotton-tee,,,,,,Size,Medium,Color,White,TCT-M-WHT,24.99,29.99,123456789014,,false,active
+classic-cotton-tee,,,,,,Size,Medium,Color,Black,TCT-M-BLK,24.99,29.99,123456789015,,false,active
+classic-cotton-tee,,,,,,Size,Large,Color,White,TCT-L-WHT,24.99,29.99,123456789016,,false,active
+classic-cotton-tee,,,,,,Size,Large,Color,Black,TCT-L-BLK,24.99,29.99,123456789017,,false,active
+premium-hoodie,Premium Pullover Hoodie,"<p>Heavyweight fleece hoodie with kangaroo pocket.</p>",Threads & Co,Clothing,"hoodie, premium, winter",Size,Medium,Color,Navy,PPH-M-NAV,59.99,74.99,223456789012,https://example.com/hoodie-navy-m.jpg,false,active
+premium-hoodie,,,,,,Size,Medium,Color,Heather Gray,PPH-M-GRY,59.99,74.99,223456789013,,false,active
+premium-hoodie,,,,,,Size,Large,Color,Navy,PPH-L-NAV,59.99,74.99,223456789014,,false,active
+premium-hoodie,,,,,,Size,Large,Color,Heather Gray,PPH-L-GRY,59.99,74.99,223456789015,,false,active
+organic-blend-coffee,Organic House Blend Coffee,"<p>Medium roast coffee from sustainably sourced beans.</p>",Brewed Awakenings,Coffee,"organic, fair-trade, coffee",Size,12 oz Bag,,,OHB-12,14.99,,334567890123,https://example.com/coffee-12oz.jpg,false,active
+organic-blend-coffee,,,,,,Size,2 lb Bag,,,OHB-2LB,34.99,39.99,334567890124,,false,active
+single-origin-ethiopian,Single Origin Ethiopian,"<p>Light roast with bright citrus notes and floral aroma.</p>",Brewed Awakenings,Coffee,"single-origin, ethiopian, specialty",Size,12 oz Bag,,,SOE-12,19.99,24.99,334567890125,https://example.com/ethiopian-12oz.jpg,false,active
+artisan-candle-set,Artisan Candle Gift Set,"<p>Three hand-poured soy candles in signature scents.</p>",Lumina Home,Home Decor,"candles, gift, soy",Scent,Lavender Dreams,,,ACS-LAV,45.00,55.00,445678901234,https://example.com/candle-lavender.jpg,false,active
+artisan-candle-set,,,,,,Scent,Vanilla Bourbon,,,ACS-VAN,45.00,55.00,445678901235,,false,active
+artisan-candle-set,,,,,,Scent,Ocean Breeze,,,ACS-OCN,45.00,55.00,445678901236,,false,active
+wireless-earbuds-pro,Wireless Earbuds Pro,"<p>Premium wireless earbuds with active noise cancellation.</p>",TechFlow,Electronics,"earbuds, wireless, ANC",Color,Midnight Black,,,WEP-BLK,149.99,199.99,556789012345,https://example.com/earbuds-black.jpg,false,active
+wireless-earbuds-pro,,,,,,Color,Pearl White,,,WEP-WHT,149.99,199.99,556789012346,,false,active
+leather-weekend-bag,Leather Weekend Bag,"<p>Full-grain leather duffle bag.</p>",Heritage Goods,Bags,"leather, travel, weekend",Color,Brown,,,LWB-BRN,299.00,349.00,667890123456,https://example.com/bag-brown.jpg,false,active
+leather-weekend-bag,,,,,,Color,Black,,,LWB-BLK,299.00,349.00,667890123457,,false,active
+yoga-mat-premium,Premium Yoga Mat,"<p>Eco-friendly non-slip yoga mat.</p>",ZenFit,Fitness,"yoga, eco-friendly, mat",Color,Sage Green,,,YMP-SGR,68.00,85.00,778901234567,https://example.com/yoga-sage.jpg,false,active
+yoga-mat-premium,,,,,,Color,Midnight Blue,,,YMP-MBL,68.00,85.00,778901234568,,false,active
+yoga-mat-premium,,,,,,Color,Blush Pink,,,,68.00,85.00,778901234569,,false,active
+seasonal-blend-draft,Seasonal Blend Coffee,"<p>Limited edition winter blend.</p>",Brewed Awakenings,Coffee,"seasonal, limited, winter",Size,12 oz Bag,,,SBW-12,17.99,,889012345678,https://example.com/winter-12oz.jpg,false,draft
+vintage-poster-archived,Vintage Travel Poster,"<p>Reproduction vintage travel poster.</p>",Artisan Prints,Art,"vintage, poster, paris",Size,18x24 inches,,,VTP-1824,35.00,45.00,990123456789,https://example.com/paris-poster.jpg,false,archived
+simple-product,Simple Single Variant Product,"<p>A product with just one variant.</p>",Minimal Co,Other,"simple, single",Title,Default Title,,,SIMPLE-001,9.99,,001234567890,https://example.com/simple.jpg,false,active
+no-sku-product,Product Without SKU,"<p>This variant has no SKU assigned.</p>",Minimal Co,Other,test,Title,Default Title,,,,15.00,,002345678901,https://example.com/no-sku.jpg,false,active
+no-barcode-product,Product Without Barcode,"<p>This variant has a SKU but no barcode.</p>",Minimal Co,Other,test,Title,Default Title,,,NB-001,12.50,,,https://example.com/no-barcode.jpg,false,active
+no-price-product,Product Without Price,"<p>This variant has no price.</p>",Minimal Co,Other,test,Title,Default Title,,,NOP-001,,,003456789012,https://example.com/no-price.jpg,false,active
+gift-card-product,Gift Card,"<p>A gift card for the store.</p>",,Gift Cards,gift,Denomination,$25,,,GC-25,25.00,,,https://example.com/gift-card.jpg,true,active
+image-only-row-test,Product With Extra Image Row,"<p>This product has an extra image-only row.</p>",Minimal Co,Other,test,Title,Default Title,,,IMG-001,19.99,,004567890123,https://example.com/main.jpg,false,active
+image-only-row-test,,,,,,,,,,,,,,,https://example.com/alt-image.jpg,false,

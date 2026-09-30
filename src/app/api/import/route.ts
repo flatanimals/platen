@@ -2,12 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { brands, packages, items } from "@/db/schema";
-import { eq, and, ilike } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import Papa from "papaparse";
 import { z } from "zod";
+import {
+  isShopifyFormat,
+  parseShopifyCsv,
+  transformShopifyToPlaten,
+  computeSummary,
+  type ShopifyToPlatenResult,
+  type SkippedRow,
+  type FlaggedRow,
+} from "@/lib/shopify-csv";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_ROWS = 10000;
+
+type ImportFormat = "platen" | "shopify";
 
 const rowSchema = z.object({
   manufacturer_name: z.string().optional().default(""),
@@ -35,7 +46,7 @@ interface ValidationError {
 
 interface ParsedRow {
   rowNumber: number;
-  raw: CsvRow;
+  raw: CsvRow & { item_sku_generated?: boolean; item_compare_at_price?: string };
   hasBrand: boolean;
   hasPackage: boolean;
   hasItem: boolean;
@@ -46,7 +57,7 @@ interface ParsedRow {
 interface ImportResult {
   brands: { created: number; updated: number };
   packages: { created: number; updated: number };
-  items: { created: number; updated: number };
+  items: { created: number; updated: number; pricesChanged: number };
   errors: ValidationError[];
   totalRows: number;
 }
@@ -74,7 +85,7 @@ function parseAndValidateRows(csvContent: string): { rows: ParsedRow[]; parseErr
     }
 
     const rawRow = parseResult.data[i];
-    const rowNumber = i + 2; // +2 for 1-indexed and header row
+    const rowNumber = i + 2;
 
     const parsed = rowSchema.safeParse(rawRow);
     if (!parsed.success) {
@@ -188,6 +199,17 @@ export async function POST(request: NextRequest) {
       }
 
       const csvContent = await file.text();
+
+      const formatParam = formData.get("format") as string | null;
+      const detectedFormat: ImportFormat = isShopifyFormat(csvContent) ? "shopify" : "platen";
+      const format: ImportFormat = formatParam === "shopify" || formatParam === "platen"
+        ? formatParam
+        : detectedFormat;
+
+      if (format === "shopify") {
+        return handleShopifyImport(csvContent, action, accountId);
+      }
+
       const { rows, parseErrors } = parseAndValidateRows(csvContent);
 
       if (action === "preview") {
@@ -255,19 +277,146 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function performImport(accountId: string, rows: ParsedRow[]): Promise<ImportResult> {
+async function handleShopifyImport(
+  csvContent: string,
+  action: string,
+  accountId: string
+): Promise<NextResponse> {
+  const parseResult = parseShopifyCsv(csvContent);
+  const transformed = transformShopifyToPlaten(parseResult);
+  const summary = computeSummary(parseResult);
+
+  if (action === "preview") {
+    const preview = transformed.rows.slice(0, 100).map((row, idx) => {
+      const item = parseResult.items[idx];
+      const itemWarnings = item?.warnings || [];
+      const skuDisplay = item?.skuGenerated ? null : row.item_sku;
+
+      return {
+        rowNumber: item?.sourceRowNumber || idx + 2,
+        brandName: row.brand_name || null,
+        packageName: row.package_name || null,
+        itemSku: skuDisplay,
+        itemSkuGenerated: item?.skuGenerated || false,
+        itemName: row.item_name || null,
+        itemPrice: row.item_price || null,
+        itemCompareAtPrice: row.item_compare_at_price || null,
+        itemExternalId: row.item_external_id || null,
+        hasBrand: !!row.brand_name,
+        hasPackage: !!row.package_name,
+        hasItem: !!row.item_sku,
+        errors: [] as { row: number; field: string; message: string }[],
+        warnings: itemWarnings,
+        status: itemWarnings.length > 0 ? ("warning" as const) : ("ok" as const),
+      };
+    });
+
+    const allErrors = parseResult.parseErrors.map((msg) => ({
+      row: 0,
+      field: "parse",
+      message: msg,
+    }));
+
+    return NextResponse.json({
+      success: true,
+      format: "shopify",
+      detectedFormat: transformed.detectedFormat,
+      preview,
+      summary: {
+        products: summary.totalProducts,
+        variantsToTags: summary.totalVariants,
+        uniqueBrands: summary.uniqueBrands,
+        skipped: summary.skippedCount,
+        skippedByReason: summary.skippedByReason,
+        flagged: summary.flaggedCount,
+        flaggedByReason: summary.flaggedByReason,
+        errorCount: allErrors.length,
+      },
+      skipped: transformed.skipped,
+      flagged: transformed.flagged,
+      errors: allErrors,
+      canImport: allErrors.length === 0,
+    });
+  }
+
+  if (action === "import") {
+    const rows = transformShopifyRowsToParsedRows(transformed);
+    const result = await performShopifyImport(accountId, rows, transformed.rows);
+    return NextResponse.json({
+      success: true,
+      format: "shopify",
+      result: {
+        ...result,
+        summary: {
+          products: summary.totalProducts,
+          variantsToTags: summary.totalVariants,
+          skipped: summary.skippedCount,
+          skippedByReason: summary.skippedByReason,
+          flagged: summary.flaggedCount,
+          flaggedByReason: summary.flaggedByReason,
+        },
+      },
+    });
+  }
+
+  return NextResponse.json({ error: "Invalid action. Use 'preview' or 'import'" }, { status: 400 });
+}
+
+function transformShopifyRowsToParsedRows(transformed: ShopifyToPlatenResult): ParsedRow[] {
+  return transformed.rows.map((row, idx) => ({
+    rowNumber: idx + 2,
+    raw: {
+      manufacturer_name: "",
+      brand_name: row.brand_name,
+      brand_description: "",
+      package_name: row.package_name,
+      package_size: "",
+      package_unit: "",
+      package_description: "",
+      item_name: row.item_name,
+      item_sku: row.item_sku,
+      item_sku_generated: row.item_sku_generated,
+      item_price: row.item_price,
+      item_compare_at_price: row.item_compare_at_price,
+      item_upc: row.item_upc,
+      item_description: "",
+      item_external_id: row.item_external_id,
+    },
+    hasBrand: !!row.brand_name,
+    hasPackage: !!row.package_name,
+    hasItem: !!row.item_sku,
+    errors: [],
+    warnings: [],
+  }));
+}
+
+interface ShopifyImportRow {
+  brand_name: string;
+  package_name: string;
+  item_name: string;
+  item_sku: string;
+  item_sku_generated: boolean;
+  item_price: string;
+  item_compare_at_price: string;
+  item_upc: string;
+  item_external_id: string;
+}
+
+async function performShopifyImport(
+  accountId: string,
+  rows: ParsedRow[],
+  shopifyRows: ShopifyImportRow[]
+): Promise<ImportResult> {
   const result: ImportResult = {
     brands: { created: 0, updated: 0 },
     packages: { created: 0, updated: 0 },
-    items: { created: 0, updated: 0 },
+    items: { created: 0, updated: 0, pricesChanged: 0 },
     errors: [],
     totalRows: rows.length,
   };
 
-  const validRows = rows.filter((r) => r.errors.length === 0);
-
-  const brandCache = new Map<string, string>(); // lowercase name -> id
-  const packageCache = new Map<string, string>(); // "brandId|lowercase name" -> id
+  const brandCache = new Map<string, string>();
+  const packageCache = new Map<string, string>();
 
   const existingBrands = await db.query.brands.findMany({
     where: eq(brands.accountId, accountId),
@@ -286,9 +435,152 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
   const existingItems = await db.query.items.findMany({
     where: eq(items.accountId, accountId),
   });
-  const itemCache = new Map<string, string>();
+  const itemCache = new Map<string, { id: string; price: string }>();
   for (const item of existingItems) {
-    itemCache.set(item.sku.toLowerCase().trim(), item.id);
+    itemCache.set(item.sku.toLowerCase().trim(), { id: item.id, price: item.price });
+  }
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const shopifyRow = shopifyRows[i];
+    const { raw, hasBrand, hasPackage, hasItem } = row;
+
+    let brandId: string | null = null;
+    let packageId: string | null = null;
+
+    if (hasBrand) {
+      const brandNameLower = raw.brand_name.trim().toLowerCase();
+      const existingBrandId = brandCache.get(brandNameLower);
+
+      if (existingBrandId) {
+        brandId = existingBrandId;
+      } else {
+        const [newBrand] = await db
+          .insert(brands)
+          .values({
+            accountId,
+            name: raw.brand_name.trim(),
+            description: null,
+            manufacturerName: null,
+          })
+          .returning();
+        brandId = newBrand.id;
+        brandCache.set(brandNameLower, brandId);
+        result.brands.created++;
+      }
+    }
+
+    if (hasPackage && brandId) {
+      const packageKey = `${brandId}|${raw.package_name.trim().toLowerCase()}`;
+      const existingPackageId = packageCache.get(packageKey);
+
+      if (existingPackageId) {
+        packageId = existingPackageId;
+      } else {
+        const [newPackage] = await db
+          .insert(packages)
+          .values({
+            accountId,
+            brandId,
+            name: raw.package_name.trim(),
+            size: null,
+            unit: null,
+            description: null,
+          })
+          .returning();
+        packageId = newPackage.id;
+        packageCache.set(packageKey, packageId);
+        result.packages.created++;
+      }
+    }
+
+    if (hasItem) {
+      const skuLower = raw.item_sku.trim().toLowerCase();
+      const existingItem = itemCache.get(skuLower);
+      const skuGenerated = shopifyRow?.item_sku_generated || false;
+      const compareAtPrice = raw.item_compare_at_price?.trim() || null;
+
+      if (existingItem) {
+        const oldPrice = parseFloat(existingItem.price).toFixed(2);
+        const newPrice = parseFloat(raw.item_price.trim()).toFixed(2);
+        const priceChanged = oldPrice !== newPrice;
+
+        await db
+          .update(items)
+          .set({
+            name: raw.item_name.trim(),
+            price: raw.item_price.trim(),
+            compareAtPrice: compareAtPrice,
+            upc: raw.item_upc.trim() || null,
+            externalId: raw.item_external_id.trim() || null,
+            skuGenerated: skuGenerated,
+            packageId: packageId,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(items.id, existingItem.id), eq(items.accountId, accountId)));
+
+        result.items.updated++;
+        if (priceChanged) {
+          result.items.pricesChanged++;
+        }
+      } else {
+        const [newItem] = await db
+          .insert(items)
+          .values({
+            accountId,
+            name: raw.item_name.trim(),
+            sku: raw.item_sku.trim(),
+            skuGenerated: skuGenerated,
+            price: raw.item_price.trim(),
+            compareAtPrice: compareAtPrice,
+            upc: raw.item_upc.trim() || null,
+            externalId: raw.item_external_id.trim() || null,
+            packageId: packageId,
+          })
+          .returning();
+        itemCache.set(skuLower, { id: newItem.id, price: raw.item_price.trim() });
+        result.items.created++;
+      }
+    }
+  }
+
+  return result;
+}
+
+async function performImport(accountId: string, rows: ParsedRow[]): Promise<ImportResult> {
+  const result: ImportResult = {
+    brands: { created: 0, updated: 0 },
+    packages: { created: 0, updated: 0 },
+    items: { created: 0, updated: 0, pricesChanged: 0 },
+    errors: [],
+    totalRows: rows.length,
+  };
+
+  const validRows = rows.filter((r) => r.errors.length === 0);
+
+  const brandCache = new Map<string, string>();
+  const packageCache = new Map<string, string>();
+
+  const existingBrands = await db.query.brands.findMany({
+    where: eq(brands.accountId, accountId),
+  });
+  for (const b of existingBrands) {
+    brandCache.set(b.name.toLowerCase().trim(), b.id);
+  }
+
+  const existingPackages = await db.query.packages.findMany({
+    where: eq(packages.accountId, accountId),
+  });
+  for (const p of existingPackages) {
+    packageCache.set(`${p.brandId}|${p.name.toLowerCase().trim()}`, p.id);
+  }
+
+  const existingItems = await db.query.items.findMany({
+    where: eq(items.accountId, accountId),
+  });
+  const itemCache = new Map<string, { id: string; price: string }>();
+  for (const item of existingItems) {
+    itemCache.set(item.sku.toLowerCase().trim(), { id: item.id, price: item.price });
   }
 
   for (const row of validRows) {
@@ -376,9 +668,13 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
 
     if (hasItem) {
       const skuLower = raw.item_sku.trim().toLowerCase();
-      const existingItemId = itemCache.get(skuLower);
+      const existingItem = itemCache.get(skuLower);
 
-      if (existingItemId) {
+      if (existingItem) {
+        const oldPrice = parseFloat(existingItem.price).toFixed(2);
+        const newPrice = parseFloat(raw.item_price.trim()).toFixed(2);
+        const priceChanged = oldPrice !== newPrice;
+
         await db
           .update(items)
           .set({
@@ -390,8 +686,11 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
             packageId: packageId,
             updatedAt: new Date(),
           })
-          .where(and(eq(items.id, existingItemId), eq(items.accountId, accountId)));
+          .where(and(eq(items.id, existingItem.id), eq(items.accountId, accountId)));
         result.items.updated++;
+        if (priceChanged) {
+          result.items.pricesChanged++;
+        }
       } else {
         const [newItem] = await db
           .insert(items)
@@ -406,7 +705,7 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
             packageId: packageId,
           })
           .returning();
-        itemCache.set(skuLower, newItem.id);
+        itemCache.set(skuLower, { id: newItem.id, price: raw.item_price.trim() });
         result.items.created++;
       }
     }

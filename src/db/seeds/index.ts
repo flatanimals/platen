@@ -15,6 +15,7 @@ import { seedBeerDistributor } from "./beer-distributor";
 import { seedCStore } from "./c-store";
 import { seedGrocery } from "./grocery";
 import { seedWineSpirits } from "./wine-spirits";
+import { seedShopifyRetailer } from "./shopify-retailer";
 
 import type { TenantSeed, TenantSeedResult } from "./types";
 
@@ -50,6 +51,11 @@ const tenants: TenantSeed[] = [
     name: "Wine & Spirits",
     description: "Premium Spirits Co - wine/spirits distributor showcasing premium goods",
     seed: seedWineSpirits,
+  },
+  {
+    name: "Shopify Retailer",
+    description: "Trendy Threads - retailer importing catalog from Shopify product export",
+    seed: seedShopifyRetailer,
   },
 ];
 

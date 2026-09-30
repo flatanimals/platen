@@ -5,6 +5,7 @@ import { eq, and, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ProjectPreviewClient } from "./ProjectPreviewClient";
+import { mapProjectItemsToTags } from "@/lib/templates/tag-data";
 
 export default async function ProjectPreviewPage({
   params,
@@ -54,24 +55,7 @@ export default async function ProjectPreviewPage({
     missingRetailCount = itemIds.length - customerRetails.length;
   }
 
-  const tags = project.projectItems.map((pi) => {
-    const effectivePrice = retailPriceMap[pi.itemId] || pi.item.price;
-    const brandName = pi.item.package?.brand?.name;
-    const packageName = pi.item.package?.name;
-    const displayName = brandName
-      ? `${brandName} ${pi.item.name}`
-      : pi.item.name;
-
-    return {
-      name: displayName,
-      sku: pi.item.sku,
-      price: effectivePrice,
-      brand: brandName || undefined,
-      package: packageName || undefined,
-      description: packageName || pi.item.description,
-      quantity: parseInt(pi.quantity, 10),
-    };
-  });
+  const tags = mapProjectItemsToTags(project.projectItems, { retailPriceMap });
 
   return (
     <div>

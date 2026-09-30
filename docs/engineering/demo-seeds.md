@@ -1,6 +1,6 @@
 # Multi-Tenant Demo Seeds
 
-Platen ships with **four demo tenants** to showcase different use cases and help close sales. Each tenant has isolated data, a unique login, and ready-to-preview projects.
+Platen ships with **five demo tenants** to showcase different use cases and help close sales. Each tenant has isolated data, a unique login, and ready-to-preview projects.
 
 ## Quick Start
 
@@ -28,6 +28,7 @@ Then navigate to http://localhost:3847
 | **Quick Mart** | `cstore@demo.platen.app` | `demo123` | Independent convenience store | Projects → Weekly Sale Tags → Preview |
 | **Fresh Valley Market** | `grocery@demo.platen.app` | `demo123` | Grocery store with departments | Projects → Weekly Ad Tags → Preview |
 | **Premium Spirits Co** | `spirits@demo.platen.app` | `demo123` | Wine/spirits distributor | Accounts → Total Wine → Projects → Preview |
+| **Trendy Threads** | `shopify@demo.platen.app` | `demo123` | Shopify retailer (imported catalog) | Projects → Summer Sale Tags → Preview |
 
 ## Tenant Details
 
@@ -166,6 +167,49 @@ Then navigate to http://localhost:3847
 
 ---
 
+### 5. Trendy Threads (Shopify Retailer)
+
+**Email:** `shopify@demo.platen.app`  
+**Password:** `demo123`  
+**Owner:** Alex Rivera
+
+**Use case:** Retailer who exports their Shopify product catalog and imports it into Platen. Demonstrates:
+- Shopify CSV import functionality
+- Multi-variant products (sizes, colors)
+- Products from multiple vendors mapped to brands
+- Mixed product types (apparel, coffee, home goods, electronics)
+
+**Why this tenant:** Many Shopify merchants need professional shelf tags for physical retail locations. This tenant shows how easily they can import their existing product catalog.
+
+**Catalog (imported from Shopify export):**
+- 7 brands/vendors (Threads & Co, Brewed Awakenings, Lumina Home, TechFlow, Heritage Goods, ZenFit, Minimal Co)
+- 12 product packages (product titles)
+- 27 item variants with UPCs/barcodes
+
+**Product types:**
+- Apparel: Cotton Tees (6 size/color variants), Premium Hoodies (4 variants)
+- Coffee: Organic House Blend (2 sizes), Single Origin Ethiopian, Seasonal Winter Blend
+- Home: Artisan Candle Gift Set (3 scents)
+- Electronics: Wireless Earbuds Pro (2 colors)
+- Accessories: Leather Weekend Bag (2 colors), Premium Yoga Mat (3 colors)
+
+**Retail accounts:**
+- Trendy Threads (Flagship Store) — Brooklyn location with sale pricing
+
+**Projects:**
+1. **Summer Sale Tags** — Account-linked with 15% off pricing, 6 items
+2. **New Arrivals Showcase** — Catalog prices, 4 items
+
+**Demo flow:**
+1. Sign in as `shopify@demo.platen.app`
+2. Go to **Projects** → Click **Summer Sale Tags**
+3. Note the green "Account" badge and sale prices
+4. Click **Preview** to see shelf tags for varied products
+5. Click **Download PDF** to generate print-ready tags
+6. Try **Import** → upload a Shopify CSV to see format auto-detection
+
+---
+
 ## Seed Behavior
 
 ### Wipe and Reseed
@@ -235,6 +279,7 @@ Edit the corresponding file in `src/db/seeds/`:
 - `c-store.ts` — Convenience store
 - `grocery.ts` — Grocery store
 - `wine-spirits.ts` — Wine/spirits distributor
+- `shopify-retailer.ts` — Shopify retailer (uses Shopify CSV parser)
 
 ### Images
 
@@ -256,7 +301,11 @@ src/db/
     ├── beer-distributor.ts
     ├── c-store.ts
     ├── grocery.ts
-    └── wine-spirits.ts
+    ├── wine-spirits.ts
+    └── shopify-retailer.ts
+
+src/fixtures/
+└── shopify-export-sample.csv  # Sample Shopify export for testing/seeding
 ```
 
 ## Troubleshooting

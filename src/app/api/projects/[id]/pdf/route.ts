@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { projects, retails } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { generatePDF, getTemplate, getTheme, DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID, type ThemeId, type ColorPresetId, getColorPreset } from "@/lib/pdf";
+import { mapProjectItemsToTags } from "@/lib/templates/tag-data";
 
 export async function GET(
   request: NextRequest,
@@ -85,25 +86,10 @@ export async function GET(
       });
     }
 
-    const items = project.projectItems.map((pi) => {
-      const effectivePrice = retailPriceMap[pi.itemId] || pi.item.price;
-      const brandName = pi.item.package?.brand?.name;
-      const packageName = pi.item.package?.name;
-      const displayName = brandName
-        ? `${brandName} ${pi.item.name}`
-        : pi.item.name;
-
-      return {
-        name: displayName,
-        sku: pi.item.sku,
-        price: effectivePrice,
-        brand: brandName || undefined,
-        package: packageName || undefined,
-        description: packageName || pi.item.description,
-        quantity: parseInt(pi.quantity, 10),
-        ...(colorPresetId !== "default" && { colors: colorPreset.colors }),
-      };
-    });
+    const baseTags = mapProjectItemsToTags(project.projectItems, { retailPriceMap });
+    const items = colorPresetId !== "default"
+      ? baseTags.map((tag) => ({ ...tag, colors: colorPreset.colors }))
+      : baseTags;
 
     const pdfBuffer = await generatePDF(items, project.name, { templateId, themeId });
 

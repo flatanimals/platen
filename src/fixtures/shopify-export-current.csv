@@ -1,0 +1,19 @@
+URL handle,Title,Description,Vendor,Product category,Type,Tags,Status,Option1 name,Option1 value,Option2 name,Option2 value,Option3 name,Option3 value,SKU,Barcodes,Price,Compare-at price,Gift card
+classic-cotton-tee,Classic Cotton Tee,"<p>Our best-selling basic cotton t-shirt.</p>",Threads & Co,Apparel > Clothing > Shirts,Clothing,"cotton, basics",active,Size,Small,Color,White,,,TCT-S-WHT,upc:123456789012,24.99,29.99,false
+classic-cotton-tee,,,,,,,,Size,Small,Color,Black,,,TCT-S-BLK,123456789013,24.99,29.99,false
+classic-cotton-tee,,,,,,,,Size,Medium,Color,White,,,TCT-M-WHT,upc:123456789014;gtin:9876543210123,24.99,29.99,false
+classic-cotton-tee,,,,,,,,Size,Medium,Color,Black,,,TCT-M-BLK,123456789015,24.99,29.99,false
+premium-hoodie,Premium Pullover Hoodie,"<p>Heavyweight fleece hoodie.</p>",Threads & Co,Apparel > Clothing > Outerwear,Clothing,"hoodie, premium",active,Size,Medium,Color,Navy,,,PPH-M-NAV,223456789012,59.99,74.99,false
+premium-hoodie,,,,,,,,Size,Large,Color,Navy,,,PPH-L-NAV,223456789014,59.99,74.99,false
+organic-blend-coffee,Organic House Blend Coffee,"<p>Medium roast coffee.</p>",Brewed Awakenings,Food > Beverages > Coffee,Coffee,"organic, coffee",active,Size,12 oz Bag,,,,,OHB-12,334567890123,14.99,,false
+organic-blend-coffee,,,,,,,,Size,2 lb Bag,,,,,,OHB-2LB,334567890124,34.99,39.99,false
+simple-product,Simple Product,"<p>Simple product with no options.</p>",Minimal Co,Miscellaneous,Other,simple,active,Title,Default Title,,,,,SIMPLE-001,001234567890,9.99,,false
+no-vendor-product,Product Without Vendor,"<p>This product has no vendor.</p>",,Miscellaneous,Other,test,active,Title,Default Title,,,,,NVP-001,005678901234,12.99,,false
+draft-product,Draft Product,"<p>This is a draft product.</p>",Minimal Co,Miscellaneous,Other,draft,draft,Title,Default Title,,,,,DRAFT-001,006789012345,19.99,,false
+archived-product,Archived Product,"<p>This is an archived product.</p>",Minimal Co,Miscellaneous,Other,archived,archived,Title,Default Title,,,,,ARCH-001,007890123456,29.99,,false
+no-price-product,Product Without Price,"<p>This has no price.</p>",Minimal Co,Miscellaneous,Other,test,active,Title,Default Title,,,,,NOP-001,008901234567,,,false
+gift-card,Store Gift Card,"<p>A gift card.</p>",,,Gift Cards,gift,active,Denomination,$25,,,,,GC-25,,25.00,,true
+multi-barcode-test,Multi Barcode Test,"<p>Test multiple barcodes.</p>",Minimal Co,Miscellaneous,Other,test,active,Title,Default Title,,,,,MBT-001,upc:111222333444;gtin:555666777888;INTERNAL-SKU,15.00,,false
+odd-barcode-test,Odd Barcode Test,"<p>Test odd barcode format.</p>",Minimal Co,Miscellaneous,Other,test,active,Title,Default Title,,,,,OBT-001,INTERNAL-ONLY-CODE,15.00,,false
+no-sku-with-barcode,No SKU With Barcode,"<p>No SKU but has barcode.</p>",Minimal Co,Miscellaneous,Other,test,active,Title,Default Title,,,,,,009012345678,18.00,,false
+no-sku-no-barcode,No SKU No Barcode,"<p>No SKU and no barcode.</p>",Minimal Co,Miscellaneous,Other,test,active,Title,Default Title,,,,,,,22.00,,false

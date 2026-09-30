@@ -167,7 +167,7 @@ export function ProjectPreviewClient({
                     __html: generateThemedTagCellHTML(tag, template, themeId),
                   }}
                 />
-                <span className="text-xs text-gray-500">{tag.sku}</span>
+                {tag.sku && <span className="text-xs text-gray-500">{tag.sku}</span>}
               </div>
             ))}
           </div>

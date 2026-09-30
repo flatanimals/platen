@@ -102,6 +102,7 @@ npm run db:seed
 | Quick Mart | `cstore@demo.platen.app` | `demo123` | Convenience store |
 | Fresh Valley Market | `grocery@demo.platen.app` | `demo123` | Grocery store |
 | Premium Spirits Co | `spirits@demo.platen.app` | `demo123` | Wine/spirits distributor |
+| Trendy Threads | `shopify@demo.platen.app` | `demo123` | Shopify retailer (imported catalog) |
 
 Each tenant has:
 - Unique catalog (brands, packages, items with UPCs)
@@ -145,14 +146,14 @@ Or use any demo credentials (see table above). Recommended for demos:
 
 ### Bulk CSV Import
 
-Import brands, packages, and items in bulk using CSV files:
+Import brands, packages, and items in bulk using CSV files. Supports both Platen native format and **Shopify product exports**.
 
 1. Navigate to **Import** in the navigation
-2. Download the CSV template for the correct column format
-3. Fill in your data (see column descriptions below)
-4. Upload your CSV file
-5. Review the preview (errors and warnings are highlighted)
-6. Click **Confirm Import** to process the data
+2. Upload your CSV file (format is auto-detected)
+3. Review the preview (errors and warnings are highlighted)
+4. Click **Confirm Import** to process the data
+
+#### Platen Format
 
 **CSV Columns:**
 | Column | Description | Required |
@@ -169,6 +170,18 @@ Import brands, packages, and items in bulk using CSV files:
 | `item_price` | Price (e.g., "4.99") | For item |
 | `item_description` | Item description | No |
 
+#### Shopify Export Format
+
+Export products from Shopify Admin (Products → Export) and upload directly:
+- **Vendor** → brand
+- **Handle + Title** → package
+- **Variant SKU** → item SKU (auto-generated if blank)
+- **Variant Price** → price
+- **Variant Barcode** → UPC
+- Multi-variant products (sizes, colors) are fully supported
+
+See [docs/engineering/shopify-csv-import.md](docs/engineering/shopify-csv-import.md) for full mapping details.
+
 **Import behavior:**
 - **Brands** are matched by name (case-insensitive). Existing brands get updated fields.
 - **Packages** are matched by brand + package name. Requires brand in same row.
@@ -176,7 +189,9 @@ Import brands, packages, and items in bulk using CSV files:
 - Leave cells empty to skip that entity for a row.
 - Items without package info are imported without a package link.
 
-**Sample fixture:** `fixtures/sample-catalog.csv`
+**Sample fixtures:**
+- `src/fixtures/sample-catalog.csv` — Platen format
+- `src/fixtures/shopify-export-sample.csv` — Shopify export format
 
 ### Creating Projects
 

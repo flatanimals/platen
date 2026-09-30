@@ -159,7 +159,7 @@ function wrapCell(
 function renderStandardSplit(ctx: ThemeRenderContext): string {
   const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
 
-  const content = `
+  const skuSection = tag.sku ? `
     <div class="tag-header" style="
       display: flex;
       justify-content: space-between;
@@ -171,7 +171,10 @@ function renderStandardSplit(ctx: ThemeRenderContext): string {
         color: #666;
         font-family: monospace;
       ">${escapeHtml(tag.sku)}</span>
-    </div>
+    </div>` : "";
+
+  const content = `
+    ${skuSection}
     <div class="tag-brand" style="
       font-size: ${nameFontSize};
       font-weight: bold;
@@ -214,7 +217,7 @@ function renderPriceHero(ctx: ThemeRenderContext): string {
       ? "38pt"
       : "34pt";
 
-  const content = `
+  const skuSection = tag.sku ? `
     <div style="
       display: flex;
       justify-content: space-between;
@@ -226,7 +229,10 @@ function renderPriceHero(ctx: ThemeRenderContext): string {
         color: #666;
         font-family: monospace;
       ">${escapeHtml(tag.sku)}</span>
-    </div>
+    </div>` : "";
+
+  const content = `
+    ${skuSection}
     <div style="
       font-size: 8pt;
       font-weight: 600;
@@ -308,12 +314,12 @@ function renderImageStrip(ctx: ThemeRenderContext): string {
         flex-direction: column;
         overflow: hidden;
       ">
-        <div style="
+        ${tag.sku ? `<div style="
           font-size: 6pt;
           color: #666;
           font-family: monospace;
           margin-bottom: 1pt;
-        ">${escapeHtml(tag.sku)}</div>
+        ">${escapeHtml(tag.sku)}</div>` : ""}
         <div style="
           font-size: 9pt;
           font-weight: bold;
@@ -357,12 +363,12 @@ function renderPromoFlood(ctx: ThemeRenderContext): string {
       align-items: flex-start;
       margin-bottom: 2pt;
     ">
-      <span style="
+      ${tag.sku ? `<span style="
         font-size: 6pt;
         color: ${colors.foreground};
         opacity: 0.6;
         font-family: monospace;
-      ">${escapeHtml(tag.sku)}</span>
+      ">${escapeHtml(tag.sku)}</span>` : "<span></span>"}
       <span style="
         font-size: 6pt;
         font-weight: bold;
@@ -414,7 +420,7 @@ function renderBrandForward(ctx: ThemeRenderContext): string {
       ? "12pt"
       : "11pt";
 
-  const content = `
+  const skuSection = tag.sku ? `
     <div style="
       display: flex;
       justify-content: space-between;
@@ -426,7 +432,10 @@ function renderBrandForward(ctx: ThemeRenderContext): string {
         color: #666;
         font-family: monospace;
       ">${escapeHtml(tag.sku)}</span>
-    </div>
+    </div>` : "";
+
+  const content = `
+    ${skuSection}
     <div style="
       font-size: ${brandSize};
       font-weight: 800;
@@ -480,12 +489,12 @@ function renderStackRail(ctx: ThemeRenderContext): string {
         flex-direction: column;
         overflow: hidden;
       ">
-        <div style="
+        ${tag.sku ? `<div style="
           font-size: 6pt;
           color: #666;
           font-family: monospace;
           margin-bottom: 2pt;
-        ">${escapeHtml(tag.sku)}</div>
+        ">${escapeHtml(tag.sku)}</div>` : ""}
         <div style="
           font-size: ${nameFontSize};
           font-weight: bold;
@@ -532,11 +541,11 @@ function renderPackCount(ctx: ThemeRenderContext): string {
       align-items: flex-start;
       margin-bottom: 1pt;
     ">
-      <span style="
+      ${tag.sku ? `<span style="
         font-size: 6pt;
         color: #666;
         font-family: monospace;
-      ">${escapeHtml(tag.sku)}</span>
+      ">${escapeHtml(tag.sku)}</span>` : "<span></span>"}
       ${packCount ? `<span style="
         font-size: 8pt;
         font-weight: bold;
@@ -592,12 +601,12 @@ function renderCoolerEdge(ctx: ThemeRenderContext): string {
         flex-direction: column;
         overflow: hidden;
       ">
-        <div style="
+        ${tag.sku ? `<div style="
           font-size: 6pt;
           color: #666;
           font-family: monospace;
           margin-bottom: 2pt;
-        ">${escapeHtml(tag.sku)}</div>
+        ">${escapeHtml(tag.sku)}</div>` : ""}
         <div style="
           font-size: ${nameFontSize};
           font-weight: bold;
@@ -662,11 +671,11 @@ function renderDualBand(ctx: ThemeRenderContext): string {
           text-overflow: ellipsis;
           white-space: nowrap;
         ">${escapeHtml(brand)}</span>
-        <span style="
+        ${tag.sku ? `<span style="
           font-size: 6pt;
           font-family: monospace;
           opacity: 0.8;
-        ">${escapeHtml(tag.sku)}</span>
+        ">${escapeHtml(tag.sku)}</span>` : ""}
       </div>
       <div style="
         flex: 1;
@@ -776,13 +785,13 @@ function renderPhotoPlate(ctx: ThemeRenderContext): string {
         margin-left: 4pt;
       ">${formatPrice(tag.price)}</div>
     </div>
-    <div style="
+    ${tag.sku ? `<div style="
       font-size: 5pt;
       color: #999;
       font-family: monospace;
       text-align: right;
       margin-top: auto;
-    ">${escapeHtml(tag.sku)}</div>
+    ">${escapeHtml(tag.sku)}</div>` : ""}
   `;
 
   return wrapCell(content, ctx);
