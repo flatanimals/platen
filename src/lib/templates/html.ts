@@ -265,6 +265,15 @@ function renderPriceHero(ctx: ThemeRenderContext): string {
   return wrapCell(content, ctx);
 }
 
+/**
+ * Wraps an image block so the PDF renderer can swap it for the exact markup the
+ * tag uses when it has no imageUrl, if the image fails to load or times out
+ * (images never gate printing). The fallback sits in an inert <template>.
+ */
+function imageWithFallback(imageHtml: string, fallbackHtml: string): string {
+  return `<div data-image-slot style="display: contents;">${imageHtml}<template data-image-fallback>${fallbackHtml}</template></div>`;
+}
+
 function renderImageStrip(ctx: ThemeRenderContext): string {
   const { tag, template, colors, brand, packageName, priceFontSize } = ctx;
   const { size } = template;
@@ -272,8 +281,21 @@ function renderImageStrip(ctx: ThemeRenderContext): string {
   const imageWidth = Math.min(size.widthPt * 0.3, 80);
   const hasImage = !!tag.imageUrl;
 
+  const imagePlaceholder = `<div style="
+        width: ${imageWidth}pt;
+        height: ${size.heightPt - 10}pt;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f3f4f6;
+        border-radius: 2pt;
+      ">
+        <span style="font-size: 6pt; color: #9ca3af;">No image</span>
+      </div>`;
+
   const imageSection = hasImage
-    ? `<div style="
+    ? imageWithFallback(`<div style="
         width: ${imageWidth}pt;
         height: ${size.heightPt - 10}pt;
         flex-shrink: 0;
@@ -287,19 +309,8 @@ function renderImageStrip(ctx: ThemeRenderContext): string {
           max-height: 100%;
           object-fit: ${tag.imageFit || "contain"};
         " onerror="this.style.display='none'" />
-      </div>`
-    : `<div style="
-        width: ${imageWidth}pt;
-        height: ${size.heightPt - 10}pt;
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #f3f4f6;
-        border-radius: 2pt;
-      ">
-        <span style="font-size: 6pt; color: #9ca3af;">No image</span>
-      </div>`;
+      </div>`, imagePlaceholder)
+    : imagePlaceholder;
 
   const content = `
     <div style="
@@ -720,8 +731,19 @@ function renderPhotoPlate(ctx: ThemeRenderContext): string {
   const hasImage = !!tag.imageUrl;
   const imageHeight = size.heightPt * 0.45;
 
+  const imagePlaceholder = `<div style="
+        height: ${imageHeight}pt;
+        margin: -4pt -6pt 4pt -6pt;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+      ">
+        <span style="font-size: 8pt; color: #9ca3af;">No product image</span>
+      </div>`;
+
   const imageSection = hasImage
-    ? `<div style="
+    ? imageWithFallback(`<div style="
         height: ${imageHeight}pt;
         margin: -4pt -6pt 4pt -6pt;
         overflow: hidden;
@@ -735,17 +757,8 @@ function renderPhotoPlate(ctx: ThemeRenderContext): string {
           max-height: 100%;
           object-fit: ${tag.imageFit || "contain"};
         " onerror="this.style.display='none'" />
-      </div>`
-    : `<div style="
-        height: ${imageHeight}pt;
-        margin: -4pt -6pt 4pt -6pt;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
-      ">
-        <span style="font-size: 8pt; color: #9ca3af;">No product image</span>
-      </div>`;
+      </div>`, imagePlaceholder)
+    : imagePlaceholder;
 
   const content = `
     ${imageSection}

@@ -13,7 +13,9 @@
     "db:seed": "export $(grep -v '^#' .env.local | xargs) && tsx src/db/seed.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "bench:pdf": "tsx scripts/bench-pdf.ts",
+    "test:pdf-regression": "tsx scripts/test-pdf-regression.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

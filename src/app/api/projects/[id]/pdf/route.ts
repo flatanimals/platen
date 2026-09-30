@@ -105,6 +105,7 @@ export async function GET(
     });
   } catch (error) {
     console.error("Generate PDF error:", error);
+
     return NextResponse.json(
       { error: "Failed to generate PDF" },
       { status: 500 }
