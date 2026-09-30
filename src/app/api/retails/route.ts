@@ -196,6 +196,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Retailers have no per-store prices (Fletch, Q3); old rows are kept but never surfaced.
+    if ((await getSkin(accountId)) === "retailer") {
+      return NextResponse.json({ retails: [] });
+    }
+
     const customerRetails = await db.query.retails.findMany({
       where: and(
         eq(retails.customerId, customerId),
