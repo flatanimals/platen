@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { NoSkuBadge } from "@/components/NoSkuBadge";
 
 interface ItemWithPackage {
   id: string;
@@ -241,7 +242,7 @@ export function AddItemsDrawer({
             {item.name}
           </p>
           <p className="text-xs text-gray-500">
-            {item.sku} · ${parseFloat(item.price).toFixed(2)}
+            {item.sku ? item.sku : <NoSkuBadge />} · ${parseFloat(item.price).toFixed(2)}
             {isExisting && <span className="ml-2 text-amber-600">(already added)</span>}
           </p>
         </div>

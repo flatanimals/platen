@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AddItemsDrawer } from "./AddItemsDrawer";
 import { QuantityEditor } from "./QuantityEditor";
 import { RemoveItemButton } from "./RemoveItemButton";
+import { NoSkuBadge } from "@/components/NoSkuBadge";
 
 interface ItemWithPackage {
   id: string;
@@ -232,7 +233,7 @@ export function ProjectPageClient({
                     <tr key={projectItem.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         <p className="font-medium text-gray-900">{projectItem.item.name}</p>
-                        <p className="text-sm text-gray-500">SKU: {projectItem.item.sku}</p>
+                        <p className="text-sm text-gray-500">{projectItem.item.sku ? `SKU: ${projectItem.item.sku}` : <NoSkuBadge />}</p>
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex justify-center">

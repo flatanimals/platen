@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Item } from "@/db/schema";
 import { PackageSelector } from "@/components/PackageSelector";
+import { NoSkuBadge } from "@/components/NoSkuBadge";
 
 interface Brand {
   id: string;
@@ -28,7 +29,7 @@ interface EditItemFormProps {
 export function EditItemForm({ item, brands, packages }: EditItemFormProps) {
   const router = useRouter();
   const [name, setName] = useState(item.name);
-  const [sku, setSku] = useState(item.sku);
+  const [sku, setSku] = useState(item.skuGenerated ? "" : item.sku);
   const [price, setPrice] = useState(item.price);
   const [description, setDescription] = useState(item.description || "");
   const [packageId, setPackageId] = useState<string | null>(item.packageId);
@@ -44,7 +45,8 @@ export function EditItemForm({ item, brands, packages }: EditItemFormProps) {
       const response = await fetch(`/api/items/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, sku, price, description, packageId }),
+        // A generated key stays hidden; send a SKU only when the user typed one.
+        body: JSON.stringify({ name, ...(sku.trim() ? { sku: sku.trim() } : {}), price, description, packageId }),
       });
 
       const data = await response.json();
@@ -87,7 +89,7 @@ export function EditItemForm({ item, brands, packages }: EditItemFormProps) {
 
       <div>
         <label htmlFor="sku" className="block text-sm font-medium text-gray-700 mb-1">
-          SKU *
+          SKU{item.skuGenerated ? "" : " *"}
         </label>
         <input
           id="sku"
@@ -95,8 +97,14 @@ export function EditItemForm({ item, brands, packages }: EditItemFormProps) {
           value={sku}
           onChange={(e) => setSku(e.target.value)}
           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-          required
+          required={!item.skuGenerated}
+          aria-describedby={item.skuGenerated ? "sku-flag" : undefined}
         />
+        {item.skuGenerated && (
+          <p id="sku-flag" className="mt-1 text-sm text-amber-700">
+            <NoSkuBadge /> This product has no SKU. Tags still print. Add one here if you have it.
+          </p>
+        )}
       </div>
 
       <div>

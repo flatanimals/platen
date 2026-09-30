@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Item, Package, Brand } from "@/db/schema";
+import { NoSkuBadge } from "@/components/NoSkuBadge";
+import { visibleSku } from "@/lib/sku";
 
 type ItemWithPackage = Item & {
   package: (Package & { brand: Brand }) | null;
@@ -76,7 +78,7 @@ export function PricingEditor({
     const searchLower = filter.toLowerCase();
     return (
       item.name.toLowerCase().includes(searchLower) ||
-      item.sku.toLowerCase().includes(searchLower) ||
+      visibleSku(item).toLowerCase().includes(searchLower) ||
       item.package?.brand?.name.toLowerCase().includes(searchLower) ||
       item.package?.name.toLowerCase().includes(searchLower)
     );
@@ -199,7 +201,7 @@ export function PricingEditor({
                     )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
-                    {item.sku}
+                    {item.skuGenerated ? <NoSkuBadge /> : item.sku}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     ${catalogPrice.toFixed(2)}

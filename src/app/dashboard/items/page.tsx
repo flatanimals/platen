@@ -6,6 +6,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { emptyStateCopy } from "@/lib/empty-states";
 import { DeleteItemButton } from "./DeleteItemButton";
+import { NoSkuBadge } from "@/components/NoSkuBadge";
 
 export default async function ItemsPage() {
   const session = await auth();
@@ -92,7 +93,7 @@ export default async function ItemsPage() {
                     )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {item.sku}
+                    {item.skuGenerated ? <NoSkuBadge /> : item.sku}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     ${parseFloat(item.price).toFixed(2)}

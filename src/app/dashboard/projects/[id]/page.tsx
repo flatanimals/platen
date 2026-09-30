@@ -5,6 +5,7 @@ import { eq, and, inArray } from "drizzle-orm";
 import { projectItemsOrderBy } from "@/lib/projects/item-order";
 import { notFound } from "next/navigation";
 import { ProjectPageClient } from "./ProjectPageClient";
+import { visibleSku } from "@/lib/sku";
 
 export default async function ProjectPage({
   params,
@@ -71,7 +72,7 @@ export default async function ProjectPage({
           item: {
             id: pi.item.id,
             name: pi.item.name,
-            sku: pi.item.sku,
+            sku: visibleSku(pi.item),
             price: pi.item.price,
           },
         })),
@@ -86,7 +87,7 @@ export default async function ProjectPage({
       availableItems={availableItems.map((item) => ({
         id: item.id,
         name: item.name,
-        sku: item.sku,
+        sku: visibleSku(item),
         price: item.price,
         description: item.description,
         package: item.package

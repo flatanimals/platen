@@ -4,6 +4,7 @@ import { customers, retails, projects } from "@/db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { NoSkuBadge } from "@/components/NoSkuBadge";
 
 export default async function CustomerPage({
   params,
@@ -170,7 +171,7 @@ export default async function CustomerPage({
                         {retail.item.package?.brand?.name && (
                           <span>{retail.item.package.brand.name} · </span>
                         )}
-                        SKU: {retail.item.sku}
+                        {retail.item.skuGenerated ? <NoSkuBadge /> : <>SKU: {retail.item.sku}</>}
                         <span className="text-gray-400 ml-2">
                           (Catalog: ${parseFloat(retail.item.price).toFixed(2)})
                         </span>

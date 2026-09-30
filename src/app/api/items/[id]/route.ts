@@ -71,6 +71,8 @@ export async function PATCH(
       .update(items)
       .set({
         ...parsed.data,
+        // A typed SKU replaces a generated fallback key (#50).
+        ...(parsed.data.sku ? { skuGenerated: false } : {}),
         updatedAt: new Date(),
       })
       .where(and(eq(items.id, params.id), eq(items.accountId, accountId)))
