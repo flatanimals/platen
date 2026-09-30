@@ -1,0 +1,129 @@
+import { auth } from "@/lib/auth";
+import { db } from "@/db";
+import { imports, importPriceChanges, projects } from "@/db/schema";
+import { eq, and, desc } from "drizzle-orm";
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { ChangedPricesReview } from "./ChangedPricesReview";
+import { mapProjectItemToTagData } from "@/lib/templates/tag-data";
+
+export default async function PrintChangedPage({
+  params,
+}: {
+  params: { importId: string };
+}) {
+  const session = await auth();
+  const accountId = (session?.user as any)?.accountId;
+
+  if (!accountId) {
+    notFound();
+  }
+
+  const importRecord = await db.query.imports.findFirst({
+    where: and(
+      eq(imports.id, params.importId),
+      eq(imports.accountId, accountId)
+    ),
+  });
+
+  if (!importRecord) {
+    notFound();
+  }
+
+  const priceChangesRaw = await db.query.importPriceChanges.findMany({
+    where: eq(importPriceChanges.importId, params.importId),
+    with: {
+      item: {
+        with: {
+          package: {
+            with: {
+              brand: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const priceChanges = priceChangesRaw
+    .filter((pc) => pc.item !== null)
+    .map((pc) => {
+      const tagData = mapProjectItemToTagData({
+        itemId: pc.itemId,
+        item: pc.item,
+        quantity: "1",
+      });
+
+      return {
+        id: pc.id,
+        itemId: pc.itemId,
+        itemName: pc.item.name,
+        itemSku: tagData.sku || null,
+        itemSkuGenerated: pc.item.skuGenerated,
+        itemUpc: pc.item.upc,
+        brandName: tagData.brand || null,
+        packageName: tagData.package || null,
+        oldPrice: pc.oldPrice,
+        newPrice: pc.newPrice,
+        direction: (parseFloat(pc.newPrice) > parseFloat(pc.oldPrice) ? "up" : "down") as "up" | "down",
+        hasNoPrice: !pc.newPrice || parseFloat(pc.newPrice) === 0,
+      };
+    });
+
+  const lastProject = await db.query.projects.findFirst({
+    where: eq(projects.accountId, accountId),
+    orderBy: [desc(projects.createdAt)],
+  });
+
+  const baselineDate = lastProject
+    ? lastProject.createdAt.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+    : null;
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
+            <Link href="/dashboard/import" className="hover:text-blue-600">
+              Import
+            </Link>
+            <span>/</span>
+            <span>Changed Prices</span>
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {priceChanges.length} prices changed
+            {baselineDate && (
+              <span className="text-gray-500 font-normal text-lg ml-2">
+                since {baselineDate}
+              </span>
+            )}
+          </h1>
+        </div>
+        <Link
+          href="/dashboard/import"
+          className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+        >
+          Back to Import
+        </Link>
+      </div>
+
+      {priceChanges.length === 0 ? (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
+          <p className="text-gray-500 mb-4">No price changes found in this import.</p>
+          <Link href="/dashboard/import" className="text-blue-600 hover:underline">
+            Import another file
+          </Link>
+        </div>
+      ) : (
+        <ChangedPricesReview
+          importId={params.importId}
+          priceChanges={priceChanges}
+          baselineDate={baselineDate}
+        />
+      )}
+    </div>
+  );
+}

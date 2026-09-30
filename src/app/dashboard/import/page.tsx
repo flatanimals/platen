@@ -70,6 +70,7 @@ interface ImportResult {
   errors: { row: number; field: string; message: string }[];
   totalRows: number;
   summary?: ShopifySummary;
+  importId?: string;
 }
 
 type ImportState = "idle" | "uploading" | "preview" | "importing" | "complete" | "error";
@@ -718,9 +719,19 @@ export default function ImportPage() {
                   </tr>
                   {(result.items.pricesChanged ?? 0) > 0 && (
                     <tr className="bg-blue-50">
-                      <td className="px-4 py-3 text-sm font-medium text-blue-900" colSpan={4}>
+                      <td className="px-4 py-3 text-sm font-medium text-blue-900" colSpan={result.importId ? 2 : 4}>
                         {result.items.pricesChanged} prices changed
                       </td>
+                      {result.importId && (
+                        <td colSpan={2} className="px-4 py-3 text-right">
+                          <Link
+                            href={`/dashboard/print/changed/${result.importId}`}
+                            className="inline-flex items-center px-3 py-1.5 bg-orange-600 text-white text-sm font-medium rounded-lg hover:bg-orange-700 transition-colors"
+                          >
+                            Print {result.items.pricesChanged} changed →
+                          </Link>
+                        </td>
+                      )}
                     </tr>
                   )}
                   <tr className="bg-gray-50">
@@ -791,9 +802,19 @@ export default function ImportPage() {
                     <span className="font-medium text-blue-600">{result.items.updated}</span>
                   </div>
                   {(result.items.pricesChanged ?? 0) > 0 && (
-                    <div className="flex justify-between pt-1 border-t border-gray-200 mt-1">
-                      <span className="text-gray-600">Prices changed:</span>
-                      <span className="font-medium text-blue-600">{result.items.pricesChanged}</span>
+                    <div className="pt-1 border-t border-gray-200 mt-1">
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Prices changed:</span>
+                        <span className="font-medium text-blue-600">{result.items.pricesChanged}</span>
+                      </div>
+                      {result.importId && (
+                        <Link
+                          href={`/dashboard/print/changed/${result.importId}`}
+                          className="inline-flex items-center mt-2 px-3 py-1.5 bg-orange-600 text-white text-xs font-medium rounded hover:bg-orange-700 transition-colors"
+                        >
+                          Print {result.items.pricesChanged} changed →
+                        </Link>
+                      )}
                     </div>
                   )}
                 </div>

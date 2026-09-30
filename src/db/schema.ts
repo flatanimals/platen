@@ -143,6 +143,7 @@ export const accountsRelations = relations(accounts, ({ many }) => ({
   projects: many(projects),
   customers: many(customers),
   retails: many(retails),
+  imports: many(imports),
 }));
 
 export const brandsRelations = relations(brands, ({ one, many }) => ({
@@ -183,6 +184,7 @@ export const itemsRelations = relations(items, ({ one, many }) => ({
   }),
   projectItems: many(projectItems),
   retails: many(retails),
+  priceChanges: many(importPriceChanges),
 }));
 
 export const customersRelations = relations(customers, ({ one, many }) => ({
@@ -232,6 +234,53 @@ export const projectItemsRelations = relations(projectItems, ({ one }) => ({
   }),
 }));
 
+export const imports = pgTable("imports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  format: text("format").notNull(),
+  fileName: text("file_name"),
+  itemsCreated: decimal("items_created", { precision: 10, scale: 0 }).default("0").notNull(),
+  itemsUpdated: decimal("items_updated", { precision: 10, scale: 0 }).default("0").notNull(),
+  pricesChanged: decimal("prices_changed", { precision: 10, scale: 0 }).default("0").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const importPriceChanges = pgTable("import_price_changes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  importId: uuid("import_id")
+    .notNull()
+    .references(() => imports.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id")
+    .notNull()
+    .references(() => items.id, { onDelete: "cascade" }),
+  oldPrice: decimal("old_price", { precision: 10, scale: 2 }).notNull(),
+  newPrice: decimal("new_price", { precision: 10, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  importIdIdx: index("import_price_changes_import_id_idx").on(table.importId),
+}));
+
+export const importsRelations = relations(imports, ({ one, many }) => ({
+  account: one(accounts, {
+    fields: [imports.accountId],
+    references: [accounts.id],
+  }),
+  priceChanges: many(importPriceChanges),
+}));
+
+export const importPriceChangesRelations = relations(importPriceChanges, ({ one }) => ({
+  import: one(imports, {
+    fields: [importPriceChanges.importId],
+    references: [imports.id],
+  }),
+  item: one(items, {
+    fields: [importPriceChanges.itemId],
+    references: [items.id],
+  }),
+}));
+
 // Types
 export type Account = typeof accounts.$inferSelect;
 export type NewAccount = typeof accounts.$inferInsert;
@@ -251,6 +300,10 @@ export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type ProjectItem = typeof projectItems.$inferSelect;
 export type NewProjectItem = typeof projectItems.$inferInsert;
+export type Import = typeof imports.$inferSelect;
+export type NewImport = typeof imports.$inferInsert;
+export type ImportPriceChange = typeof importPriceChanges.$inferSelect;
+export type NewImportPriceChange = typeof importPriceChanges.$inferInsert;
 
 // Re-export jobs schema for unified access
 export { jobs, type JobRecord, type NewJobRecord } from "@/lib/jobs/schema";

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { brands, packages, items } from "@/db/schema";
+import { brands, packages, items, imports, importPriceChanges } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import Papa from "papaparse";
 import { z } from "zod";
@@ -14,6 +14,12 @@ import {
   type SkippedRow,
   type FlaggedRow,
 } from "@/lib/shopify-csv";
+
+interface PriceChange {
+  itemId: string;
+  oldPrice: string;
+  newPrice: string;
+}
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_ROWS = 10000;
@@ -60,6 +66,8 @@ interface ImportResult {
   items: { created: number; updated: number; pricesChanged: number };
   errors: ValidationError[];
   totalRows: number;
+  importId?: string;
+  priceChanges: PriceChange[];
 }
 
 function parseAndValidateRows(csvContent: string): { rows: ParsedRow[]; parseErrors: string[] } {
@@ -207,7 +215,7 @@ export async function POST(request: NextRequest) {
         : detectedFormat;
 
       if (format === "shopify") {
-        return handleShopifyImport(csvContent, action, accountId);
+        return handleShopifyImport(csvContent, action, accountId, file.name);
       }
 
       const { rows, parseErrors } = parseAndValidateRows(csvContent);
@@ -260,7 +268,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (action === "import") {
-        const result = await performImport(accountId, rows);
+        const result = await performImport(accountId, rows, file.name);
         return NextResponse.json({
           success: true,
           result,
@@ -280,7 +288,8 @@ export async function POST(request: NextRequest) {
 async function handleShopifyImport(
   csvContent: string,
   action: string,
-  accountId: string
+  accountId: string,
+  fileName?: string
 ): Promise<NextResponse> {
   const parseResult = parseShopifyCsv(csvContent);
   const transformed = transformShopifyToPlaten(parseResult);
@@ -341,7 +350,7 @@ async function handleShopifyImport(
 
   if (action === "import") {
     const rows = transformShopifyRowsToParsedRows(transformed);
-    const result = await performShopifyImport(accountId, rows, transformed.rows);
+    const result = await performShopifyImport(accountId, rows, transformed.rows, fileName);
     return NextResponse.json({
       success: true,
       format: "shopify",
@@ -405,7 +414,8 @@ interface ShopifyImportRow {
 async function performShopifyImport(
   accountId: string,
   rows: ParsedRow[],
-  shopifyRows: ShopifyImportRow[]
+  shopifyRows: ShopifyImportRow[],
+  fileName?: string
 ): Promise<ImportResult> {
   const result: ImportResult = {
     brands: { created: 0, updated: 0 },
@@ -413,7 +423,10 @@ async function performShopifyImport(
     items: { created: 0, updated: 0, pricesChanged: 0 },
     errors: [],
     totalRows: rows.length,
+    priceChanges: [],
   };
+
+  const priceChanges: PriceChange[] = [];
 
   const brandCache = new Map<string, string>();
   const packageCache = new Map<string, string>();
@@ -522,6 +535,11 @@ async function performShopifyImport(
         result.items.updated++;
         if (priceChanged) {
           result.items.pricesChanged++;
+          priceChanges.push({
+            itemId: existingItem.id,
+            oldPrice,
+            newPrice,
+          });
         }
       } else {
         const [newItem] = await db
@@ -544,18 +562,47 @@ async function performShopifyImport(
     }
   }
 
+  result.priceChanges = priceChanges;
+
+  if (priceChanges.length > 0) {
+    const [importRecord] = await db
+      .insert(imports)
+      .values({
+        accountId,
+        format: "shopify",
+        fileName: fileName || null,
+        itemsCreated: String(result.items.created),
+        itemsUpdated: String(result.items.updated),
+        pricesChanged: String(priceChanges.length),
+      })
+      .returning();
+
+    result.importId = importRecord.id;
+
+    await db.insert(importPriceChanges).values(
+      priceChanges.map((pc) => ({
+        importId: importRecord.id,
+        itemId: pc.itemId,
+        oldPrice: pc.oldPrice,
+        newPrice: pc.newPrice,
+      }))
+    );
+  }
+
   return result;
 }
 
-async function performImport(accountId: string, rows: ParsedRow[]): Promise<ImportResult> {
+async function performImport(accountId: string, rows: ParsedRow[], fileName?: string): Promise<ImportResult> {
   const result: ImportResult = {
     brands: { created: 0, updated: 0 },
     packages: { created: 0, updated: 0 },
     items: { created: 0, updated: 0, pricesChanged: 0 },
     errors: [],
     totalRows: rows.length,
+    priceChanges: [],
   };
 
+  const priceChanges: PriceChange[] = [];
   const validRows = rows.filter((r) => r.errors.length === 0);
 
   const brandCache = new Map<string, string>();
@@ -690,6 +737,11 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
         result.items.updated++;
         if (priceChanged) {
           result.items.pricesChanged++;
+          priceChanges.push({
+            itemId: existingItem.id,
+            oldPrice,
+            newPrice,
+          });
         }
       } else {
         const [newItem] = await db
@@ -709,6 +761,33 @@ async function performImport(accountId: string, rows: ParsedRow[]): Promise<Impo
         result.items.created++;
       }
     }
+  }
+
+  result.priceChanges = priceChanges;
+
+  if (priceChanges.length > 0) {
+    const [importRecord] = await db
+      .insert(imports)
+      .values({
+        accountId,
+        format: "platen",
+        fileName: fileName || null,
+        itemsCreated: String(result.items.created),
+        itemsUpdated: String(result.items.updated),
+        pricesChanged: String(priceChanges.length),
+      })
+      .returning();
+
+    result.importId = importRecord.id;
+
+    await db.insert(importPriceChanges).values(
+      priceChanges.map((pc) => ({
+        importId: importRecord.id,
+        itemId: pc.itemId,
+        oldPrice: pc.oldPrice,
+        newPrice: pc.newPrice,
+      }))
+    );
   }
 
   return result;
