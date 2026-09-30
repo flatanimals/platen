@@ -34,6 +34,9 @@ export interface Terms {
   backToAccount: string;
   /** Per-store price overrides. Retailers have none (Fletch, Q3). */
   storePricing: boolean;
+  /** Footnote under the Print changed store picker (#55). */
+  pickerFootnote: string;
+  pickerNoneOption: string;
 }
 
 const DISTRIBUTOR: Terms = {
@@ -62,6 +65,8 @@ const DISTRIBUTOR: Terms = {
   setPricesFor: "Set door-specific prices for",
   backToAccount: "Back to Account",
   storePricing: true,
+  pickerFootnote: "Prices shown are catalog prices. Picking an account never changes them here; its door prices, where set, print on its tags.",
+  pickerNoneOption: "No account (catalog prices)",
 };
 
 const RETAILER: Terms = {
@@ -90,6 +95,8 @@ const RETAILER: Terms = {
   setPricesFor: "Set store prices for",
   backToAccount: "Back to Store",
   storePricing: false,
+  pickerFootnote: "Prices are the same across stores in this version.",
+  pickerNoneOption: "All stores (no store label)",
 };
 
 export function terms(skin: Skin | string | null | undefined): Terms {

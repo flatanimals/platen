@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTerms } from "@/components/TermsProvider";
 
 interface PriceChange {
   id: string;
@@ -22,14 +23,21 @@ interface ChangedPricesReviewProps {
   importId: string;
   priceChanges: PriceChange[];
   baselineDate: string | null;
+  stores: { id: string; name: string }[];
 }
 
 export function ChangedPricesReview({
   importId,
   priceChanges,
   baselineDate,
+  stores,
 }: ChangedPricesReviewProps) {
   const router = useRouter();
+  const t = useTerms();
+  // §7: default to the only Store when there is exactly one.
+  const [storeId, setStoreId] = useState(
+    stores.length === 1 ? stores[0].id : "",
+  );
   const [selectedItems, setSelectedItems] = useState<Set<string>>(
     new Set(
       priceChanges
@@ -76,6 +84,7 @@ export function ChangedPricesReview({
         body: JSON.stringify({
           itemIds: Array.from(selectedItems),
           quantity,
+          customerId: storeId || null,
         }),
       });
 
@@ -115,6 +124,24 @@ export function ChangedPricesReview({
                 className="w-16 px-2 py-1 border border-gray-300 rounded text-center"
               />
             </label>
+            {stores.length > 0 && (
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                {t.account}:
+                <select
+                  value={storeId}
+                  onChange={(e) => setStoreId(e.target.value)}
+                  className="px-2 py-1 border border-gray-300 rounded bg-white"
+                  aria-label={t.projectPicker}
+                >
+                  <option value="">{t.pickerNoneOption}</option>
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           <button
             onClick={handlePrintChanged}
@@ -288,6 +315,7 @@ export function ChangedPricesReview({
         <div className="mt-4 text-sm text-gray-500">
           {selectedItems.size} of {selectableItems.length} selected
         </div>
+        <p className="mt-2 text-xs text-gray-500">{t.pickerFootnote}</p>
       </div>
     </div>
   );

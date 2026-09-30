@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { imports, importPriceChanges, projects, projectItems, items } from "@/db/schema";
+import { imports, importPriceChanges, projects, projectItems, items, customers } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { z } from "zod";
 
@@ -9,6 +9,7 @@ const createProjectSchema = z.object({
   itemIds: z.array(z.string().uuid()).min(1, "At least one item is required"),
   name: z.string().optional(),
   quantity: z.number().int().min(1).max(9999).optional().default(1),
+  customerId: z.string().uuid().nullable().optional(),
 });
 
 export async function POST(
@@ -42,7 +43,19 @@ export async function POST(
       );
     }
 
-    const { itemIds, name, quantity } = parsed.data;
+    const { itemIds, name, quantity, customerId } = parsed.data;
+
+    // Store picker (#55): the store must belong to this tenant. It only links the project;
+    // prices stay shop-wide (retailers) or follow the shared store-price loader (distributors).
+    if (customerId) {
+      const store = await db.query.customers.findFirst({
+        where: and(eq(customers.id, customerId), eq(customers.accountId, accountId)),
+        columns: { id: true },
+      });
+      if (!store) {
+        return NextResponse.json({ error: "Store not found" }, { status: 400 });
+      }
+    }
 
     const priceChangeRecords = await db.query.importPriceChanges.findMany({
       where: and(
@@ -91,7 +104,7 @@ export async function POST(
           day: "numeric",
           year: "numeric",
         })}`,
-        customerId: null,
+        customerId: customerId ?? null,
       })
       .returning();
 

@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { imports, importPriceChanges, projects } from "@/db/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { imports, importPriceChanges, projects, customers } from "@/db/schema";
+import { eq, and, desc, asc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChangedPricesReview } from "./ChangedPricesReview";
@@ -75,6 +75,12 @@ export default async function PrintChangedPage({
     orderBy: [desc(projects.createdAt)],
   });
 
+  const stores = await db.query.customers.findMany({
+    where: eq(customers.accountId, accountId),
+    columns: { id: true, name: true },
+    orderBy: [asc(customers.name)],
+  });
+
   const baselineDate = lastProject
     ? lastProject.createdAt.toLocaleDateString("en-US", {
         month: "short",
@@ -122,6 +128,7 @@ export default async function PrintChangedPage({
           importId={params.importId}
           priceChanges={priceChanges}
           baselineDate={baselineDate}
+          stores={stores}
         />
       )}
     </div>
