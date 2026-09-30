@@ -1,8 +1,10 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { projects } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { items, projects } from "@/db/schema";
+import { eq, desc, count } from "drizzle-orm";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
+import { emptyStateCopy } from "@/lib/empty-states";
 import { DeleteProjectButton } from "./DeleteProjectButton";
 
 export default async function ProjectsPage() {
@@ -17,6 +19,12 @@ export default async function ProjectsPage() {
     },
   });
 
+  const hasCatalog =
+    allProjects.length > 0 ||
+    ((
+      await db.select({ count: count() }).from(items).where(eq(items.accountId, accountId))
+    )[0]?.count ?? 0) > 0;
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -30,15 +38,7 @@ export default async function ProjectsPage() {
       </div>
 
       {allProjects.length === 0 ? (
-        <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center">
-          <p className="text-gray-600 mb-4">No projects yet. Create your first tag project.</p>
-          <Link
-            href="/dashboard/projects/new"
-            className="text-blue-600 hover:underline"
-          >
-            Create your first project
-          </Link>
-        </div>
+        <EmptyState {...emptyStateCopy("projects", { hasCatalog })} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {allProjects.map((project) => (

@@ -3,6 +3,8 @@ import { db } from "@/db";
 import { brands } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
+import { emptyStateCopy } from "@/lib/empty-states";
 import { DeleteBrandButton } from "./DeleteBrandButton";
 
 export default async function BrandsPage() {
@@ -30,15 +32,7 @@ export default async function BrandsPage() {
       </div>
 
       {allBrands.length === 0 ? (
-        <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center">
-          <p className="text-gray-600 mb-4">No brands yet. Add your first brand to organize your catalog.</p>
-          <Link
-            href="/dashboard/brands/new"
-            className="text-blue-600 hover:underline"
-          >
-            Add your first brand
-          </Link>
-        </div>
+        <EmptyState {...emptyStateCopy("brands")} />
       ) : (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">

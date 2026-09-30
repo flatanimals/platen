@@ -3,6 +3,8 @@ import { db } from "@/db";
 import { items } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
+import { emptyStateCopy } from "@/lib/empty-states";
 import { DeleteItemButton } from "./DeleteItemButton";
 
 export default async function ItemsPage() {
@@ -34,15 +36,7 @@ export default async function ItemsPage() {
       </div>
 
       {allItems.length === 0 ? (
-        <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center">
-          <p className="text-gray-600 mb-4">No items yet. Add your first product to get started.</p>
-          <Link
-            href="/dashboard/items/new"
-            className="text-blue-600 hover:underline"
-          >
-            Add your first item
-          </Link>
-        </div>
+        <EmptyState {...emptyStateCopy("items")} />
       ) : (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">

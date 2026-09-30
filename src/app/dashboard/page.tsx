@@ -3,6 +3,8 @@ import { db } from "@/db";
 import { items, projects } from "@/db/schema";
 import { eq, count } from "drizzle-orm";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
+import { emptyStateCopy } from "@/lib/empty-states";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -21,6 +23,12 @@ export default async function DashboardPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold text-gray-900 mb-8">Dashboard</h1>
+
+      {(itemCount?.count || 0) === 0 && (
+        <div className="mb-8">
+          <EmptyState {...emptyStateCopy("dashboard")} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <Link
@@ -44,7 +52,12 @@ export default async function DashboardPage() {
         <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900 mb-2">Quick Start</h2>
           <ol className="text-sm text-gray-600 space-y-2 list-decimal list-inside">
-            <li>Add your products to Items</li>
+            <li>
+              <Link href="/dashboard/import" className="text-blue-700 hover:underline">
+                Import your catalog
+              </Link>{" "}
+              (CSV) or add items
+            </li>
             <li>Create a Project</li>
             <li>Add items to your project</li>
             <li>Generate PDF shelf tags</li>

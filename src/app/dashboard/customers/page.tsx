@@ -3,6 +3,8 @@ import { db } from "@/db";
 import { customers } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
+import { emptyStateCopy } from "@/lib/empty-states";
 import { DeleteCustomerButton } from "./DeleteCustomerButton";
 
 export default async function CustomersPage() {
@@ -30,17 +32,7 @@ export default async function CustomersPage() {
       </div>
 
       {allCustomers.length === 0 ? (
-        <div className="bg-white p-8 rounded-lg shadow-sm border border-gray-200 text-center">
-          <p className="text-gray-600 mb-4">
-            No accounts yet. Add your first retail account (door) to get started.
-          </p>
-          <Link
-            href="/dashboard/customers/new"
-            className="text-blue-600 hover:underline"
-          >
-            Add your first account
-          </Link>
-        </div>
+        <EmptyState {...emptyStateCopy("accounts")} />
       ) : (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">
