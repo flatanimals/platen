@@ -680,3 +680,39 @@ b,B,V,B-1,8.00,n/a,active`;
     expect(result.items[1].warnings.join(" ")).toContain("Compare-at price ignored");
   });
 });
+
+describe("duplicate SKU inside one file (#47)", () => {
+  const header = "URL handle,Title,Vendor,Status,Option1 name,Option1 value,SKU,Barcodes,Price";
+
+  it("keeps the first occurrence and skips later duplicates with their row numbers", () => {
+    const csv = `${header}
+qa-dup-a,QA Dup A,QA Goods,active,Title,Default Title,QA-DUP,,10.00
+qa-dup-b,QA Dup B,QA Goods,active,Title,Default Title,QA-DUP,,11.00
+qa-other,QA Other,QA Goods,active,Title,Default Title,QA-OTHER,,5.00
+qa-dup-c,QA Dup C,QA Goods,active,Title,Default Title,qa-dup,,12.00`;
+    const result = parseShopifyCsv(csv);
+
+    // First occurrence wins, untouched by the later rows (never merged).
+    expect(result.items.map((i) => [i.sku, i.name, i.price, i.sourceRowNumber])).toEqual([
+      ["QA-DUP", "QA Dup A", "10.00", 2],
+      ["QA-OTHER", "QA Other", "5.00", 4],
+    ]);
+    const dups = result.skipped.filter((s) => s.reason === "duplicate_sku");
+    expect(dups.map((d) => [d.rowNumber, d.sku, d.duplicateOfRow])).toEqual([
+      [3, "QA-DUP", 2],
+      [5, "qa-dup", 2],
+    ]);
+    expect(computeSummary(result).skippedByReason.duplicate_sku).toBe(2);
+    expect(transformShopifyToPlaten(result).rows.map((r) => r.item_sku)).toEqual(["QA-DUP", "QA-OTHER"]);
+  });
+
+  it("treats two variants of one product with the same SKU as duplicates too", () => {
+    const csv = `${header}
+tee,Tee,V,active,Size,S,TEE-1,,10.00
+tee,,,,,M,TEE-1,,10.00`;
+    const result = parseShopifyCsv(csv);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].name).toBe("Tee - S");
+    expect(result.skipped.map((s) => [s.rowNumber, s.reason, s.duplicateOfRow])).toEqual([[3, "duplicate_sku", 2]]);
+  });
+});

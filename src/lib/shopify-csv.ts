@@ -122,9 +122,12 @@ export interface ShopifyWarning {
 
 export interface SkippedRow {
   rowNumber: number;
-  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only";
+  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only" | "duplicate_sku";
   handle: string;
   title?: string;
+  /** duplicate_sku only: the SKU and the row of its first occurrence, which wins. */
+  sku?: string;
+  duplicateOfRow?: number;
 }
 
 export interface FlaggedRow {
@@ -380,6 +383,7 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
   let currentProduct: ParsedShopifyProduct | null = null;
   let currentVendor = "";
   let currentStatus: "active" | "draft" | "archived" = "active";
+  const seenSkus = new Map<string, number>();
 
   for (let i = 0; i < parseResult.data.length; i++) {
     const rawRow = parseResult.data[i];
@@ -520,12 +524,6 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
     let skuSource: "sku" | "barcode" | "generated" = "sku";
 
     if (!sku) {
-      result.flagged.push({
-        rowNumber,
-        reason: "no_sku",
-        handle: row.handle,
-      });
-
       if (parsedBarcode) {
         sku = parsedBarcode;
         skuSource = "barcode";
@@ -534,6 +532,32 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
         skuGenerated = true;
         skuSource = "generated";
       }
+    }
+
+    // Duplicate SKU inside one file (#47, mapping §5): the first occurrence
+    // wins; later rows are skipped and reported, never merged or overwritten.
+    // Matched case-insensitively, like the import's upsert key.
+    const skuKey = sku.toLowerCase();
+    const firstRowForSku = seenSkus.get(skuKey);
+    if (firstRowForSku !== undefined) {
+      result.skipped.push({
+        rowNumber,
+        reason: "duplicate_sku",
+        handle: row.handle,
+        title: currentProduct.title,
+        sku,
+        duplicateOfRow: firstRowForSku,
+      });
+      continue;
+    }
+    seenSkus.set(skuKey, rowNumber);
+
+    if (skuSource !== "sku") {
+      result.flagged.push({
+        rowNumber,
+        reason: "no_sku",
+        handle: row.handle,
+      });
     }
 
     if (!parsedBarcode) {
@@ -613,6 +637,7 @@ export interface ShopifyImportSummary {
     no_price: number;
     gift_card: number;
     image_only: number;
+    duplicate_sku: number;
   };
   flaggedCount: number;
   flaggedByReason: {
@@ -631,6 +656,7 @@ export function computeSummary(result: ShopifyParseResult): ShopifyImportSummary
     no_price: 0,
     gift_card: 0,
     image_only: 0,
+    duplicate_sku: 0,
   };
   for (const s of result.skipped) {
     skippedByReason[s.reason]++;

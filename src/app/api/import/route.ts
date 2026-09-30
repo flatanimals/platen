@@ -362,6 +362,27 @@ async function handleShopifyImport(
         status: "error",
       });
     }
+    // Duplicate SKUs (#47): shown with their row numbers, skipped on import.
+    for (const dup of parseResult.skipped) {
+      if (dup.reason !== "duplicate_sku") continue;
+      preview.push({
+        rowNumber: dup.rowNumber,
+        brandName: null,
+        packageName: null,
+        itemSku: dup.sku ?? null,
+        itemSkuGenerated: false,
+        itemName: dup.title ?? null,
+        itemPrice: null,
+        itemCompareAtPrice: null,
+        itemExternalId: null,
+        hasBrand: false,
+        hasPackage: false,
+        hasItem: false,
+        errors: [],
+        warnings: [`Duplicate SKU: row ${dup.rowNumber} repeats row ${dup.duplicateOfRow}. Row ${dup.duplicateOfRow} wins; this row is skipped.`],
+        status: "warning",
+      });
+    }
     preview.sort((a, b) => a.rowNumber - b.rowNumber);
 
     const allErrors = shopifyValidationErrors(parseResult);

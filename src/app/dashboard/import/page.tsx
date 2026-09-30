@@ -39,6 +39,7 @@ interface ShopifySummary {
     no_price: number;
     gift_card: number;
     image_only: number;
+    duplicate_sku: number;
   };
   flagged: number;
   flaggedByReason: {
@@ -51,7 +52,7 @@ interface ShopifySummary {
 
 interface SkippedRow {
   rowNumber: number;
-  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only";
+  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only" | "duplicate_sku";
   handle: string;
   title?: string;
 }
@@ -251,6 +252,7 @@ export default function ImportPage() {
       no_price: "no price",
       gift_card: "gift card",
       image_only: "image only",
+      duplicate_sku: "duplicate SKU",
     };
     return labels[reason];
   };
@@ -400,7 +402,8 @@ export default function ImportPage() {
                         <>
                           (draft {shopifySummary.skippedByReason.draft} · archived {shopifySummary.skippedByReason.archived} · no price {shopifySummary.skippedByReason.no_price}
                           {shopifySummary.skippedByReason.gift_card > 0 && ` · gift card ${shopifySummary.skippedByReason.gift_card}`}
-                          {shopifySummary.skippedByReason.image_only > 0 && ` · image only ${shopifySummary.skippedByReason.image_only}`})
+                          {shopifySummary.skippedByReason.image_only > 0 && ` · image only ${shopifySummary.skippedByReason.image_only}`}
+                          {shopifySummary.skippedByReason.duplicate_sku > 0 && ` · duplicate SKU ${shopifySummary.skippedByReason.duplicate_sku}`})
                         </>
                       )}
                     </td>
@@ -742,7 +745,8 @@ export default function ImportPage() {
                     <td colSpan={2} className="px-4 py-3 text-xs text-gray-500">
                       {result.summary.skipped > 0 && (
                         <>
-                          (draft {result.summary.skippedByReason.draft} · archived {result.summary.skippedByReason.archived} · no price {result.summary.skippedByReason.no_price})
+                          (draft {result.summary.skippedByReason.draft} · archived {result.summary.skippedByReason.archived} · no price {result.summary.skippedByReason.no_price}
+                          {result.summary.skippedByReason.duplicate_sku > 0 && ` · duplicate SKU ${result.summary.skippedByReason.duplicate_sku}`})
                         </>
                       )}
                     </td>

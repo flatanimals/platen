@@ -151,3 +151,24 @@ Acme,750ml,Bad,P-2,8abc`;
     expect(written).toEqual([]);
   });
 });
+
+describe("Shopify duplicate SKU in one file (#47)", () => {
+  const csv = `${SHOPIFY_HEADER}
+qa-dup-a,QA Dup A,QA Goods,active,Title,Default Title,QA-DUP,,10.00
+qa-dup-b,QA Dup B,QA Goods,active,Title,Default Title,QA-DUP,,11.00`;
+
+  it("flags row 3 in preview and imports only the first occurrence", async () => {
+    const preview = await call(csv, "preview");
+    expect(preview.body.canImport).toBe(true);
+    expect(preview.body.summary.skippedByReason.duplicate_sku).toBe(1);
+    const row3 = preview.body.preview.find((r: { rowNumber: number }) => r.rowNumber === 3);
+    expect(row3.status).toBe("warning");
+    expect(row3.warnings[0]).toContain("row 3 repeats row 2");
+
+    const imported = await call(csv, "import");
+    expect(imported.status).toBe(200);
+    expect(imported.body.result.items).toMatchObject({ created: 1, updated: 0, pricesChanged: 0 });
+    const itemWrites = written.filter((w) => w.table === itemsTable).map((w) => [w.values.sku, w.values.name, w.values.price]);
+    expect(itemWrites).toEqual([["QA-DUP", "QA Dup A", "10.00"]]);
+  });
+});
