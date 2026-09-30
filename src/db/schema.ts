@@ -45,6 +45,10 @@ export const packages = pgTable("packages", {
   size: text("size"),
   unit: text("unit"),
   description: text("description"),
+  // True only for the brand-level package the Shopify importer creates for a
+  // "Default Title" variant (no options). It links the item to its brand and
+  // is not a real package, so it is never shown as one (#44).
+  isDefault: boolean("is_default").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

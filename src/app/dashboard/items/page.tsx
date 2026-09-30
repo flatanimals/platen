@@ -76,14 +76,16 @@ export default async function ItemsPage() {
                         <div className="text-sm font-medium text-gray-900">
                           {item.package.brand.name}
                         </div>
-                        <div className="text-sm text-gray-500">
-                          {item.package.name}
-                          {item.package.size && item.package.unit && (
-                            <span className="text-gray-400">
-                              {" "}({item.package.size} {item.package.unit})
-                            </span>
-                          )}
-                        </div>
+                        {!item.package.isDefault && (
+                          <div className="text-sm text-gray-500">
+                            {item.package.name}
+                            {item.package.size && item.package.unit && (
+                              <span className="text-gray-400">
+                                {" "}({item.package.size} {item.package.unit})
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <span className="text-sm text-gray-400">Not assigned</span>

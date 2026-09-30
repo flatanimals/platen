@@ -12,6 +12,7 @@ import {
   transformShopifyToPlaten,
   parseBarcode,
   computeSummary,
+  resolvePackageLink,
 } from "./shopify-csv";
 
 describe("isShopifyFormat", () => {
@@ -563,5 +564,86 @@ describe("fixture file tests", () => {
     expect(result.skipped.some((s) => s.reason === "archived")).toBe(true);
     expect(result.skipped.some((s) => s.reason === "no_price")).toBe(true);
     expect(result.skipped.some((s) => s.reason === "gift_card")).toBe(true);
+  });
+});
+
+describe("vendor → brand for single- and multi-variant products (#44)", () => {
+  const header = "URL handle,Title,Vendor,Option1 name,Option1 value,SKU,Price,Status";
+
+  it("single-variant (Default Title) with a Vendor: brand = Vendor, no package", () => {
+    const csv = `${header}
+no-sku-no-barcode,No SKU No Barcode,Minimal Co,Title,Default Title,NSNB-1,22.00,active`;
+    const parsed = parseShopifyCsv(csv);
+    const [item] = parsed.items;
+    expect(item.name).toBe("No SKU No Barcode");
+    expect(item.brandName).toBe("Minimal Co");
+    expect(item.brandName).not.toBe("No");
+    // Default Title means no package: empty, never the text "Default Title".
+    expect(item.packageName).toBeNull();
+    const [row] = transformShopifyToPlaten(parsed).rows;
+    expect(row.brand_name).toBe("Minimal Co");
+    expect(row.package_name).toBe("");
+    // The DB link is the brand-level package, so the brand survives the import.
+    expect(resolvePackageLink(row.brand_name, row.package_name)).toEqual({ name: "Minimal Co", isDefault: true });
+  });
+
+  it("single-variant (Default Title) with a blank Vendor: brand = 'Unbranded', no package", () => {
+    const csv = `${header}
+product-without-sku,Product Without SKU,,Title,Default Title,PWS-1,15.00,active`;
+    const parsed = parseShopifyCsv(csv);
+    const [item] = parsed.items;
+    expect(item.brandName).toBe("Unbranded");
+    expect(item.brandName).not.toBe("Product");
+    expect(item.packageName).toBeNull();
+    const [row] = transformShopifyToPlaten(parsed).rows;
+    expect(row.brand_name).toBe("Unbranded");
+    expect(row.package_name).toBe("");
+    expect(resolvePackageLink(row.brand_name, row.package_name)).toEqual({ name: "Unbranded", isDefault: true });
+  });
+
+  it("multi-variant: later rows with a blank Vendor cell inherit the first row's Vendor", () => {
+    const csv = `${header}
+tee,Classic Tee,Trendy Threads,Size,Small,TEE-S,20.00,active
+tee,,,,Medium,TEE-M,20.00,
+tee,,,,Large,TEE-L,22.00,`;
+    const parsed = parseShopifyCsv(csv);
+    const { items } = parsed;
+    expect(items).toHaveLength(3);
+    expect(items.map((i) => i.brandName)).toEqual(["Trendy Threads", "Trendy Threads", "Trendy Threads"]);
+    expect(items.map((i) => i.packageName)).toEqual(["Small", "Medium", "Large"]);
+    const rows = transformShopifyToPlaten(parsed).rows;
+    expect(rows.map((r) => r.brand_name)).toEqual(["Trendy Threads", "Trendy Threads", "Trendy Threads"]);
+    // Real options are real packages, never flagged as default.
+    expect(rows.map((r) => resolvePackageLink(r.brand_name, r.package_name))).toEqual([
+      { name: "Small", isDefault: false },
+      { name: "Medium", isDefault: false },
+      { name: "Large", isDefault: false },
+    ]);
+  });
+
+  it("multi-variant with a blank Vendor on every row: all variants are 'Unbranded'", () => {
+    const csv = `${header}
+mug,Enamel Mug,,Color,Red,MUG-R,12.00,active
+mug,,,,Blue,MUG-B,12.00,`;
+    const rows = transformShopifyToPlaten(parseShopifyCsv(csv)).rows;
+    expect(rows.map((r) => r.brand_name)).toEqual(["Unbranded", "Unbranded"]);
+    expect(rows.map((r) => r.package_name)).toEqual(["Red", "Blue"]);
+  });
+
+  it("never emits 'Default Title' as a package in a mixed file", () => {
+    const csv = `${header}
+single,Simple Single Variant Product,Minimal Co,Title,Default Title,SSV-1,9.00,active
+tee,Classic Tee,Trendy Threads,Size,Small,TEE-S,20.00,active
+tee,,,,Medium,TEE-M,20.00,`;
+    const rows = transformShopifyToPlaten(parseShopifyCsv(csv)).rows;
+    expect(rows.map((r) => [r.brand_name, r.package_name])).toEqual([
+      ["Minimal Co", ""],
+      ["Trendy Threads", "Small"],
+      ["Trendy Threads", "Medium"],
+    ]);
+    for (const r of rows) {
+      expect(r.package_name).not.toMatch(/default title/i);
+      expect(resolvePackageLink(r.brand_name, r.package_name).name).not.toMatch(/default title/i);
+    }
   });
 });

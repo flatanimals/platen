@@ -245,6 +245,24 @@ export function buildPackageName(optionValues: string[]): string | null {
 }
 
 /**
+ * Package an imported item is linked to in the database.
+ *
+ * Items reach their brand only through a package (items.packageId →
+ * packages.brandId), so a variant with no package of its own (options are
+ * "Default Title") is linked to a brand-level default package
+ * (`isDefault: true`, named after the brand). Without it the Vendor is dropped
+ * and the item shows no brand (#44). The default package is never displayed.
+ */
+export function resolvePackageLink(
+  brandName: string,
+  packageName: string | null | undefined
+): { name: string; isDefault: boolean } {
+  const pkg = (packageName || "").trim();
+  if (pkg) return { name: pkg, isDefault: false };
+  return { name: brandName.trim() || DEFAULT_BRAND, isDefault: true };
+}
+
+/**
  * Parse status field from Shopify export
  */
 function parseStatus(status: string | undefined): "active" | "draft" | "archived" {

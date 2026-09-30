@@ -12,6 +12,7 @@ interface ItemWithPackage {
   package?: {
     id: string;
     name: string;
+    isDefault: boolean;
     size: string | null;
     unit: string | null;
     brand: {
@@ -24,7 +25,7 @@ interface ItemWithPackage {
 interface BrandGroup {
   brand: { id: string; name: string };
   packages: {
-    package: { id: string; name: string; size: string | null; unit: string | null };
+    package: { id: string; name: string; isDefault: boolean; size: string | null; unit: string | null };
     items: ItemWithPackage[];
   }[];
 }
@@ -111,6 +112,7 @@ export function AddItemsDrawer({
           package: {
             id: item.package.id,
             name: item.package.name,
+            isDefault: item.package.isDefault,
             size: item.package.size,
             unit: item.package.unit,
           },
@@ -400,7 +402,11 @@ export function AddItemsDrawer({
                                     className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 disabled:opacity-50"
                                   />
                                   <span className="text-sm text-gray-700">
-                                    {pkgGroup.package.name}
+                                    {pkgGroup.package.isDefault ? (
+                                      <span className="text-gray-400 italic">No package</span>
+                                    ) : (
+                                      pkgGroup.package.name
+                                    )}
                                     {pkgGroup.package.size && pkgGroup.package.unit && (
                                       <span className="text-gray-400 ml-1">
                                         ({pkgGroup.package.size} {pkgGroup.package.unit})

@@ -10,6 +10,7 @@ import {
   parseShopifyCsv,
   transformShopifyToPlaten,
   computeSummary,
+  resolvePackageLink,
   type ShopifyToPlatenResult,
   type SkippedRow,
   type FlaggedRow,
@@ -441,8 +442,13 @@ async function performShopifyImport(
   const existingPackages = await db.query.packages.findMany({
     where: eq(packages.accountId, accountId),
   });
+  // Default (brand-level) packages are keyed apart from named packages, so a
+  // seeded package that happens to be named after its brand is never reused
+  // as, or flagged as, a default package.
+  const packageKey = (brandId: string, link: { name: string; isDefault: boolean }) =>
+    link.isDefault ? `${brandId}|\u0000default` : `${brandId}|${link.name.toLowerCase().trim()}`;
   for (const p of existingPackages) {
-    packageCache.set(`${p.brandId}|${p.name.toLowerCase().trim()}`, p.id);
+    packageCache.set(packageKey(p.brandId, { name: p.name, isDefault: p.isDefault }), p.id);
   }
 
   const existingItems = await db.query.items.findMany({
@@ -456,7 +462,10 @@ async function performShopifyImport(
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const shopifyRow = shopifyRows[i];
-    const { raw, hasBrand, hasPackage, hasItem } = row;
+    const { raw, hasBrand, hasItem } = row;
+    // A Default Title variant has no package of its own; link it to the
+    // brand's default package so the Vendor (brand) is not dropped (#44).
+    const packageLink = resolvePackageLink(raw.brand_name, raw.package_name);
 
     let brandId: string | null = null;
     let packageId: string | null = null;
@@ -483,9 +492,9 @@ async function performShopifyImport(
       }
     }
 
-    if (hasPackage && brandId) {
-      const packageKey = `${brandId}|${raw.package_name.trim().toLowerCase()}`;
-      const existingPackageId = packageCache.get(packageKey);
+    if (brandId) {
+      const key = packageKey(brandId, packageLink);
+      const existingPackageId = packageCache.get(key);
 
       if (existingPackageId) {
         packageId = existingPackageId;
@@ -495,14 +504,15 @@ async function performShopifyImport(
           .values({
             accountId,
             brandId,
-            name: raw.package_name.trim(),
+            name: packageLink.name,
             size: null,
             unit: null,
             description: null,
+            isDefault: packageLink.isDefault,
           })
           .returning();
         packageId = newPackage.id;
-        packageCache.set(packageKey, packageId);
+        packageCache.set(key, packageId);
         result.packages.created++;
       }
     }

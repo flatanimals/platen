@@ -15,6 +15,7 @@ interface ItemWithPackage {
   description?: string | null;
   package?: {
     name: string;
+    isDefault?: boolean;
     brand?: {
       name: string;
     } | null;
@@ -42,7 +43,9 @@ export function mapProjectItemToTagData(
   const { retailPriceMap = {} } = options;
   const effectivePrice = retailPriceMap[pi.itemId] || pi.item.price;
   const brandName = pi.item.package?.brand?.name;
-  const packageName = pi.item.package?.name;
+  // A default package only links a no-options item (Shopify "Default Title")
+  // to its brand. It is not a real package, so the tag shows no package line.
+  const packageName = pi.item.package?.isDefault ? undefined : pi.item.package?.name;
   const displayName = brandName
     ? `${brandName} ${pi.item.name}`
     : pi.item.name;

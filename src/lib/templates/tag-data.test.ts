@@ -32,6 +32,54 @@ describe("mapProjectItemToTagData", () => {
     expect(tagData.quantity).toBe(2);
   });
 
+  it("prints the package line when the package name equals the brand but isDefault is false", () => {
+    const projectItem = {
+      itemId: "item-seeded",
+      item: {
+        name: "Simple Single Variant Product",
+        sku: "SSV-1",
+        skuGenerated: false,
+        price: "9.00",
+        description: null,
+        package: { name: "Minimal Co", isDefault: false, brand: { name: "Minimal Co" } },
+      },
+      quantity: "1",
+    };
+
+    const tagData = mapProjectItemToTagData(projectItem);
+    expect(tagData.brand).toBe("Minimal Co");
+    expect(tagData.package).toBe("Minimal Co");
+    expect(tagData.description).toBe("Minimal Co");
+
+    const html = generateThemedTagCellHTML(tagData, getDefaultTemplate());
+    expect(html).toContain("tag-package");
+  });
+
+  it("hides the package line when isDefault is true (Shopify Default Title, #44)", () => {
+    const projectItem = {
+      itemId: "item-dt",
+      item: {
+        name: "No SKU No Barcode",
+        sku: "NSNB-1",
+        skuGenerated: false,
+        price: "22.00",
+        description: null,
+        package: { name: "Minimal Co", isDefault: true, brand: { name: "Minimal Co" } },
+      },
+      quantity: "1",
+    };
+
+    const tagData = mapProjectItemToTagData(projectItem);
+    expect(tagData.brand).toBe("Minimal Co");
+    expect(tagData.name).toBe("Minimal Co No SKU No Barcode");
+    expect(tagData.package).toBeUndefined();
+    expect(tagData.description).toBeNull();
+
+    const html = generateThemedTagCellHTML(tagData, getDefaultTemplate());
+    expect(html).not.toContain("tag-package");
+    expect(html).toContain("Minimal Co");
+  });
+
   it("maps item with generated SKU to empty string", () => {
     const projectItem = {
       itemId: "item-2",

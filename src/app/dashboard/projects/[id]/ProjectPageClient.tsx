@@ -15,6 +15,7 @@ interface ItemWithPackage {
   package?: {
     id: string;
     name: string;
+    isDefault: boolean;
     size: string | null;
     unit: string | null;
     brand: {

@@ -101,7 +101,7 @@ async function handlePdfRender(
   const items = project.projectItems.map((pi) => {
     const effectivePrice = retailPriceMap[pi.itemId] || pi.item.price;
     const brandName = pi.item.package?.brand?.name;
-    const packageName = pi.item.package?.name;
+    const packageName = pi.item.package?.isDefault ? undefined : pi.item.package?.name;
     const displayName = brandName
       ? `${brandName} ${pi.item.name}`
       : pi.item.name;

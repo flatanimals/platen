@@ -92,6 +92,7 @@ export default async function ProjectPage({
           ? {
               id: item.package.id,
               name: item.package.name,
+              isDefault: item.package.isDefault,
               size: item.package.size,
               unit: item.package.unit,
               brand: {
