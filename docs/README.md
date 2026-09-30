@@ -9,6 +9,7 @@ Single home for Platen product documentation. **Convention:** see [CONVENTIONS.m
 - [Shopify retailer skin PRD](./product/shopify-retailer-skin.md) — Shopify-first v1 scope + acceptance (sprint 2026-09-29)
 - [Shopify catalog field map](./product/shopify-catalog-mapping.md) — Shopify CSV/GraphQL → brand/package/item, header aliases, gaps (Ops)
 - [v1.1 "Print changed" PRD](./product/v1-1-print-changed.md) — change set from last import, review screen, acceptance
+- [QA sweep 2026-09-29](./product/qa-sweep-2026-09-29.md) — 5-tenant pass/fail matrix on `a1d2afc`, issues #43–#53
 - [Square + Lightspeed follow-on brief](./product/square-lightspeed-follow-on.md) — skins #2/#3: APIs, fees, field deltas, gated sequence (no build)
 - [Pilot plan](./product/pilot-plan.md) — distributors + Shopify stores: cohort, onboarding script, metrics, must-ship
 - [Demo script](./product/demo-script.md) — Live demo for sales calls (5-min distributor, 5-min Shopify, 60-sec short)
