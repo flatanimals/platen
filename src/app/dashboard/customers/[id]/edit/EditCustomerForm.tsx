@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Customer } from "@/db/schema";
+import { useTerms } from "@/components/TermsProvider";
 
 interface EditCustomerFormProps {
   customer: Customer;
@@ -11,6 +12,7 @@ interface EditCustomerFormProps {
 
 export function EditCustomerForm({ customer }: EditCustomerFormProps) {
   const router = useRouter();
+  const t = useTerms();
   const [name, setName] = useState(customer.name);
   const [chain, setChain] = useState(customer.chain || "");
   const [address, setAddress] = useState(customer.address || "");
@@ -44,7 +46,7 @@ export function EditCustomerForm({ customer }: EditCustomerFormProps) {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error || "Failed to update account");
+        setError(data.error || `Failed to update ${t.accountLower}`);
         return;
       }
 
@@ -73,7 +75,7 @@ export function EditCustomerForm({ customer }: EditCustomerFormProps) {
           htmlFor="name"
           className="block text-sm font-medium text-gray-700 mb-1"
         >
-          Account Name *
+          {t.accountName} *
         </label>
         <input
           id="name"

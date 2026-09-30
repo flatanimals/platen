@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { retails } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
+import { getSkin } from "@/lib/skin";
 
 export async function DELETE(
   request: NextRequest,
@@ -15,6 +16,9 @@ export async function DELETE(
     }
 
     const accountId = (session.user as any).accountId;
+    if ((await getSkin(accountId)) === "retailer") {
+      return NextResponse.json({ error: "Per-store prices are not available for retailer tenants" }, { status: 403 });
+    }
 
     const existingRetail = await db.query.retails.findFirst({
       where: and(

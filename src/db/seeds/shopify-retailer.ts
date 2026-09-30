@@ -27,7 +27,7 @@ export async function seedShopifyRetailer(ctx: SeedContext): Promise<TenantSeedR
 
   const [account] = await db
     .insert(schema.accounts)
-    .values({ name: "Trendy Threads" })
+    .values({ name: "Trendy Threads", skin: "retailer" })
     .returning();
 
   await db.insert(schema.users).values({
@@ -131,16 +131,7 @@ export async function seedShopifyRetailer(ctx: SeedContext): Promise<TenantSeedR
     ["TCT-S-WHT", "TCT-M-BLK", "PPH-M-NAV", "OHB-12"].includes(item.sku)
   );
 
-  const retailsData = saleItems.map((item) => {
-    const originalItem = transformed.rows.find((r) => r.item_sku === item.sku);
-    const originalPrice = parseFloat(originalItem?.item_price || "0");
-    const salePrice = (originalPrice * 0.85).toFixed(2);
-    return { customerId: customer.id, itemId: item.id, price: salePrice };
-  });
-
-  if (retailsData.length > 0) {
-    await db.insert(schema.retails).values(retailsData.map((r) => ({ ...r, accountId: account.id })));
-  }
+  // Retailers have no per-store prices (Fletch, Q3): tags use catalog price and compare-at.
 
   const [project1] = await db
     .insert(schema.projects)
@@ -148,7 +139,7 @@ export async function seedShopifyRetailer(ctx: SeedContext): Promise<TenantSeedR
       accountId: account.id,
       customerId: customer.id,
       name: "Summer Sale Tags",
-      description: "Seasonal sale tags with 15% off select items",
+      description: "Seasonal tags for select items at catalog prices",
     })
     .returning();
 
@@ -194,7 +185,7 @@ export async function seedShopifyRetailer(ctx: SeedContext): Promise<TenantSeedR
       packages: createdPackages.length,
       items: createdItems.length,
       customers: 1,
-      retails: retailsData.length,
+      retails: 0,
       projects: 2,
       projectItems: project1Items.length + project2Items.length,
     },

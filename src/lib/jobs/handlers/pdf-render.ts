@@ -1,6 +1,7 @@
 import { db } from "@/db";
-import { projects, retails } from "@/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { loadStorePrices } from "@/lib/store-prices";
+import { projects } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
 import { projectItemsOrderBy } from "@/lib/projects/item-order";
 import {
   generatePDF,
@@ -87,19 +88,11 @@ async function handlePdfRender(
     };
   }
 
-  let retailPriceMap: Record<string, string> = {};
-  if (project.customerId && project.projectItems.length > 0) {
-    const itemIds = project.projectItems.map((pi) => pi.itemId);
-    const customerRetails = await db.query.retails.findMany({
-      where: and(
-        eq(retails.customerId, project.customerId),
-        inArray(retails.itemId, itemIds)
-      ),
-    });
-    customerRetails.forEach((r) => {
-      retailPriceMap[r.itemId] = r.price;
-    });
-  }
+  const itemIds = project.projectItems.map((pi) => pi.itemId);
+
+  const storePrices = await loadStorePrices(project.accountId, project.customerId, itemIds);
+
+  const retailPriceMap = storePrices.priceMap;
 
   // Shared mapper: generated SKUs are blanked and default packages hidden,
   // exactly as in the sync PDF route and the preview.

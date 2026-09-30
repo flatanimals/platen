@@ -4,6 +4,8 @@ import { relations, sql } from "drizzle-orm";
 export const accounts = pgTable("accounts", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  // Wording skin for the whole tenant (#49): distributor = Account/door, retailer = Store.
+  skin: text("skin").$type<"distributor" | "retailer">().default("distributor").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

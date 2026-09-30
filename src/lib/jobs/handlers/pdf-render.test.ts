@@ -8,11 +8,13 @@ import type { TagData } from "@/lib/templates/html";
 
 const findFirst = vi.fn();
 const retailsFindMany = vi.fn();
+const accountsFindFirst = vi.fn();
 vi.mock("@/db", () => ({
   db: {
     query: {
       projects: { findFirst: (...a: unknown[]) => findFirst(...a) },
       retails: { findMany: (...a: unknown[]) => retailsFindMany(...a) },
+      accounts: { findFirst: (...a: unknown[]) => accountsFindFirst(...a) },
     },
   },
 }));
@@ -117,6 +119,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   findFirst.mockResolvedValue(project);
   retailsFindMany.mockResolvedValue([]);
+  accountsFindFirst.mockResolvedValue({ skin: "distributor" });
 });
 
 describe("async PDF render uses the shared tag mapper", () => {
@@ -166,5 +169,30 @@ describe("async PDF render uses the shared tag mapper", () => {
     expect(itemQuery.columns).toBeUndefined();
     expect(itemQuery.with.package.columns).toBeUndefined();
     expect(itemQuery.with.package.with.brand).toBe(true);
+  });
+});
+
+describe("async PDF render and per-store prices (#49)", () => {
+  const withStore = { ...project, customerId: "cust-1", customer: { id: "cust-1", name: "Flagship" } };
+  const storeRow = [{ itemId: "i-real", price: "9.99" }];
+
+  it("distributor tenant prints the store price", async () => {
+    findFirst.mockResolvedValue(withStore);
+    retailsFindMany.mockResolvedValue(storeRow);
+    await handlePdfRender(job());
+    const tags = generatePDF.mock.calls[0][0];
+    expect(tags.find((t) => t.name.includes("Classic Tee"))!.price).toContain("9.99");
+  });
+
+  it("retailer tenant ignores existing store prices and prints catalog", async () => {
+    findFirst.mockResolvedValue(withStore);
+    retailsFindMany.mockResolvedValue(storeRow);
+    accountsFindFirst.mockResolvedValue({ skin: "retailer" });
+    await handlePdfRender(job());
+    const tags = generatePDF.mock.calls[0][0];
+    const tee = tags.find((t) => t.name.includes("Classic Tee"))!;
+    expect(tee.price).not.toContain("9.99");
+    expect(tee.price).toContain("24.99");
+    expect(retailsFindMany).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ import { eq, and, desc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { NoSkuBadge } from "@/components/NoSkuBadge";
+import { getTerms } from "@/lib/skin";
 
 export default async function CustomerPage({
   params,
@@ -13,6 +14,7 @@ export default async function CustomerPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  const t = await getTerms(accountId);
 
   const customer = await db.query.customers.findFirst({
     where: and(
@@ -61,7 +63,7 @@ export default async function CustomerPage({
               href="/dashboard/customers"
               className="hover:text-blue-600"
             >
-              Accounts
+              {t.accounts}
             </Link>
             <span>/</span>
             <span>{customer.name}</span>
@@ -80,12 +82,12 @@ export default async function CustomerPage({
           >
             Edit
           </Link>
-          <Link
+          {t.storePricing && (<Link
             href={`/dashboard/customers/${customer.id}/pricing`}
             className="px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
           >
-            Set Account Prices
-          </Link>
+            {t.setAccountPrices}
+          </Link>)}
         </div>
       </div>
 
@@ -93,11 +95,11 @@ export default async function CustomerPage({
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              Account Details
+              {t.accountDetails}
             </h2>
             <dl className="grid grid-cols-2 gap-4">
               <div>
-                <dt className="text-sm font-medium text-gray-500">Account Name</dt>
+                <dt className="text-sm font-medium text-gray-500">{t.accountName}</dt>
                 <dd className="text-sm text-gray-900">{customer.name}</dd>
               </div>
               <div>
@@ -131,13 +133,13 @@ export default async function CustomerPage({
             </dl>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+          {t.storePricing && (<div className="bg-white rounded-lg shadow-sm border border-gray-200">
             <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">
-                  Account Prices ({customerRetails.length})
+                  {t.accountPrices} ({customerRetails.length})
                 </h2>
-                <p className="text-xs text-gray-500">Door-specific pricing for this account</p>
+                <p className="text-xs text-gray-500">{t.accountPricesHint}</p>
               </div>
               <Link
                 href={`/dashboard/customers/${customer.id}/pricing`}
@@ -148,12 +150,12 @@ export default async function CustomerPage({
             </div>
             {customerRetails.length === 0 ? (
               <div className="p-6 text-center text-gray-500">
-                No account prices set.{" "}
+                {t.noAccountPrices}{" "}
                 <Link
                   href={`/dashboard/customers/${customer.id}/pricing`}
                   className="text-blue-600 hover:underline"
                 >
-                  Set account prices
+                  {t.setAccountPrices}
                 </Link>
               </div>
             ) : (
@@ -181,13 +183,13 @@ export default async function CustomerPage({
                       <span className="text-lg font-semibold text-green-600">
                         ${parseFloat(retail.price).toFixed(2)}
                       </span>
-                      <p className="text-xs text-gray-400">Account price</p>
+                      <p className="text-xs text-gray-400">{t.accountPriceLabel}</p>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </div>)}
         </div>
 
         <div>

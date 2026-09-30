@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Customer } from "@/db/schema";
+import { useTerms } from "@/components/TermsProvider";
 
 interface NewProjectFormProps {
   customers: Customer[];
@@ -11,6 +12,7 @@ interface NewProjectFormProps {
 
 export function NewProjectForm({ customers }: NewProjectFormProps) {
   const router = useRouter();
+  const t = useTerms();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [customerId, setCustomerId] = useState("");
@@ -83,7 +85,7 @@ export function NewProjectForm({ customers }: NewProjectFormProps) {
           htmlFor="customer"
           className="block text-sm font-medium text-gray-700 mb-1"
         >
-          Account (retail door)
+          {t.projectPicker}
         </label>
         <select
           id="customer"
@@ -91,7 +93,7 @@ export function NewProjectForm({ customers }: NewProjectFormProps) {
           onChange={(e) => setCustomerId(e.target.value)}
           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
         >
-          <option value="">No account (use catalog prices)</option>
+          <option value="">{t.noAccountOption}</option>
           {customers.map((customer) => (
             <option key={customer.id} value={customer.id}>
               {customer.name}
@@ -100,7 +102,7 @@ export function NewProjectForm({ customers }: NewProjectFormProps) {
           ))}
         </select>
         <p className="mt-1 text-xs text-gray-500">
-          Link to an account to use their door-specific prices for tags.
+          {t.projectPickerHelp}
         </p>
       </div>
 

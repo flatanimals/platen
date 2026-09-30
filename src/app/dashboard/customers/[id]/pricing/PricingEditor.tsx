@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Item, Package, Brand } from "@/db/schema";
 import { NoSkuBadge } from "@/components/NoSkuBadge";
 import { visibleSku } from "@/lib/sku";
+import { useTerms } from "@/components/TermsProvider";
 
 type ItemWithPackage = Item & {
   package: (Package & { brand: Brand }) | null;
@@ -22,6 +23,7 @@ export function PricingEditor({
   initialPrices,
 }: PricingEditorProps) {
   const router = useRouter();
+  const t = useTerms();
   const [prices, setPrices] = useState<Record<string, string>>(initialPrices);
   const [loading, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -147,9 +149,9 @@ export function PricingEditor({
                   <span className="text-[10px] font-normal normal-case text-gray-400">(house price)</span>
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-green-600 uppercase tracking-wider">
-                  <span>Account Price</span>
+                  <span>{t.accountPriceLabel}</span>
                   <br />
-                  <span className="text-[10px] font-normal normal-case text-green-500">(door price)</span>
+                  <span className="text-[10px] font-normal normal-case text-green-500">{t.priceTag}</span>
                 </th>
               </tr>
           </thead>

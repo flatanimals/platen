@@ -1,12 +1,14 @@
 import { auth } from "@/lib/auth";
+import { loadStorePrices } from "@/lib/store-prices";
 import { db } from "@/db";
-import { projects, retails } from "@/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { projects } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
 import { projectItemsOrderBy } from "@/lib/projects/item-order";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ProjectPreviewClient } from "./ProjectPreviewClient";
 import { mapProjectItemsToTags } from "@/lib/templates/tag-data";
+import { getTerms } from "@/lib/skin";
 
 export default async function ProjectPreviewPage({
   params,
@@ -15,6 +17,7 @@ export default async function ProjectPreviewPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  const t = await getTerms(accountId);
 
   const project = await db.query.projects.findFirst({
     where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),
@@ -41,21 +44,13 @@ export default async function ProjectPreviewPage({
     notFound();
   }
 
-  let retailPriceMap: Record<string, string> = {};
-  let missingRetailCount = 0;
-  if (project.customerId && project.projectItems.length > 0) {
-    const itemIds = project.projectItems.map((pi) => pi.itemId);
-    const customerRetails = await db.query.retails.findMany({
-      where: and(
-        eq(retails.customerId, project.customerId),
-        inArray(retails.itemId, itemIds)
-      ),
-    });
-    customerRetails.forEach((r) => {
-      retailPriceMap[r.itemId] = r.price;
-    });
-    missingRetailCount = itemIds.length - customerRetails.length;
-  }
+  const itemIds = project.projectItems.map((pi) => pi.itemId);
+
+  const storePrices = await loadStorePrices(project.accountId, project.customerId, itemIds);
+
+  const retailPriceMap = storePrices.priceMap;
+
+  const missingRetailCount = project.customerId ? itemIds.length - storePrices.found : 0;
 
   const tags = mapProjectItemsToTags(project.projectItems, { retailPriceMap });
 
@@ -91,7 +86,7 @@ export default async function ProjectPreviewPage({
                   />
                 </svg>
                 <span className="text-sm text-green-700">
-                  <span className="font-medium">Account:</span>{" "}
+                  <span className="font-medium">{t.account}:</span>{" "}
                   <Link
                     href={`/dashboard/customers/${project.customer.id}`}
                     className="font-semibold hover:underline"
@@ -102,11 +97,11 @@ export default async function ProjectPreviewPage({
                     <span className="text-green-600"> ({project.customer.chain})</span>
                   )}
                 </span>
-                <span className="text-xs text-green-500 border-l border-green-300 pl-2 ml-1">
-                  Using account prices
-                </span>
+                {t.storePricing && (<span className="text-xs text-green-500 border-l border-green-300 pl-2 ml-1">
+                  Using {t.accountLower} prices
+                </span>)}
               </div>
-              {missingRetailCount > 0 && (
+              {t.storePricing && missingRetailCount > 0 && (
                 <div className="p-2 bg-amber-50 border border-amber-200 rounded-lg inline-flex items-center gap-2">
                   <svg
                     className="w-4 h-4 text-amber-600"
@@ -122,7 +117,7 @@ export default async function ProjectPreviewPage({
                     />
                   </svg>
                   <span className="text-sm text-amber-700">
-                    {missingRetailCount} item{missingRetailCount !== 1 ? "s" : ""} missing door price — using catalog
+                    {missingRetailCount} item{missingRetailCount !== 1 ? "s" : ""} {t.missingPrice} — using catalog
                   </span>
                 </div>
               )}

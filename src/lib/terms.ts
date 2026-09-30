@@ -1,0 +1,97 @@
+/**
+ * Tenant wording (#49, docs/brand/11). A tenant's skin is set on the
+ * `accounts` row and applies across the whole tenant. Distributors print for
+ * "accounts" (retail doors); Shopify merchants print for their own "stores"
+ * (Shopify Locations). Same records underneath (`customers` / `retails`);
+ * only the words change.
+ */
+export type Skin = "distributor" | "retailer";
+
+export interface Terms {
+  accounts: string;
+  account: string;
+  accountLower: string;
+  addAccount: string;
+  accountName: string;
+  accountsSubtitle: string;
+  newAccountSubtitle: string;
+  projectPicker: string;
+  noAccountOption: string;
+  projectPricingNote: string;
+  accountPrices: string;
+  newAccount: string;
+  editAccount: string;
+  createAccount: string;
+  accountDetails: string;
+  setAccountPrices: string;
+  accountPricesHint: string;
+  noAccountPrices: string;
+  accountPriceLabel: string;
+  priceTag: string;
+  projectPickerHelp: string;
+  missingPrice: string;
+  setPricesFor: string;
+  backToAccount: string;
+  /** Per-store price overrides. Retailers have none (Fletch, Q3). */
+  storePricing: boolean;
+}
+
+const DISTRIBUTOR: Terms = {
+  accounts: "Accounts",
+  account: "Account",
+  accountLower: "account",
+  addAccount: "Add Account",
+  accountName: "Account Name",
+  accountsSubtitle: "Retail doors you serve",
+  newAccountSubtitle: "Add a retail door to your account list",
+  projectPicker: "Account (retail door)",
+  noAccountOption: "No account (use catalog prices)",
+  projectPricingNote: "Tags will use account prices (door pricing) when available",
+  accountPrices: "Account Prices",
+  newAccount: "New Account",
+  editAccount: "Edit Account",
+  createAccount: "Create Account",
+  accountDetails: "Account Details",
+  setAccountPrices: "Set Account Prices",
+  accountPricesHint: "Door-specific pricing for this account",
+  noAccountPrices: "No account prices set.",
+  accountPriceLabel: "Account price",
+  priceTag: "(door price)",
+  projectPickerHelp: "Link to an account to use their door-specific prices for tags.",
+  missingPrice: "missing door price",
+  setPricesFor: "Set door-specific prices for",
+  backToAccount: "Back to Account",
+  storePricing: true,
+};
+
+const RETAILER: Terms = {
+  accounts: "Stores",
+  account: "Store",
+  accountLower: "store",
+  addAccount: "Add Store",
+  accountName: "Store Name",
+  accountsSubtitle: "Your store locations",
+  newAccountSubtitle: "Add a store location",
+  projectPicker: "Store",
+  noAccountOption: "No store (use catalog prices)",
+  projectPricingNote: "Tags will use this store's prices when set",
+  accountPrices: "Store Prices",
+  newAccount: "New Store",
+  editAccount: "Edit Store",
+  createAccount: "Create Store",
+  accountDetails: "Store Details",
+  setAccountPrices: "Set Store Prices",
+  accountPricesHint: "Prices for this store only",
+  noAccountPrices: "No store prices set.",
+  accountPriceLabel: "Store price",
+  priceTag: "(store price)",
+  projectPickerHelp: "Pick the store these tags are for. Prices come from your catalog.",
+  missingPrice: "missing store price",
+  setPricesFor: "Set store prices for",
+  backToAccount: "Back to Store",
+  storePricing: false,
+};
+
+export function terms(skin: Skin | string | null | undefined): Terms {
+  return skin === "retailer" ? RETAILER : DISTRIBUTOR;
+}

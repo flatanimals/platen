@@ -6,6 +6,7 @@ import { AddItemsDrawer } from "./AddItemsDrawer";
 import { QuantityEditor } from "./QuantityEditor";
 import { RemoveItemButton } from "./RemoveItemButton";
 import { NoSkuBadge } from "@/components/NoSkuBadge";
+import { useTerms } from "@/components/TermsProvider";
 
 interface ItemWithPackage {
   id: string;
@@ -64,6 +65,7 @@ export function ProjectPageClient({
   missingRetailCount,
 }: ProjectPageClientProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const t = useTerms();
 
   const existingItemIds = new Set(project.projectItems.map((pi) => pi.itemId));
   const totalTags = project.projectItems.reduce(
@@ -96,7 +98,7 @@ export function ProjectPageClient({
                   />
                 </svg>
                 <div>
-                  <span className="text-sm font-medium text-green-800">Account:</span>{" "}
+                  <span className="text-sm font-medium text-green-800">{t.account}:</span>{" "}
                   <Link
                     href={`/dashboard/customers/${project.customer.id}`}
                     className="text-sm font-semibold text-green-700 hover:underline"
@@ -110,12 +112,12 @@ export function ProjectPageClient({
                   )}
                 </div>
               </div>
-              <p className="mt-1 text-xs text-green-600 ml-7">
-                Tags will use account prices (door pricing) when available
-              </p>
+              {t.storePricing && (<p className="mt-1 text-xs text-green-600 ml-7">
+                {t.projectPricingNote}
+              </p>)}
             </div>
           )}
-          {project.customer && missingRetailCount > 0 && (
+          {t.storePricing && project.customer && missingRetailCount > 0 && (
             <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
               <div className="flex items-center gap-2">
                 <svg
@@ -132,7 +134,7 @@ export function ProjectPageClient({
                   />
                 </svg>
                 <span className="text-sm font-medium text-amber-800">
-                  {missingRetailCount} item{missingRetailCount !== 1 ? "s" : ""} missing door price — using catalog
+                  {missingRetailCount} item{missingRetailCount !== 1 ? "s" : ""} {t.missingPrice} — using catalog
                 </span>
               </div>
             </div>
@@ -251,7 +253,7 @@ export function ProjectPageClient({
                               <span className="font-bold text-green-600">
                                 ${parseFloat(retailPrice).toFixed(2)}
                               </span>
-                              <span className="text-green-500 ml-1 text-xs">account</span>
+                              <span className="text-green-500 ml-1 text-xs">{t.accountLower}</span>
                             </p>
                             <p className="text-xs text-gray-500">catalog: ${catalogPrice}</p>
                           </>

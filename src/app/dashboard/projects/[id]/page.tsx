@@ -1,7 +1,8 @@
 import { auth } from "@/lib/auth";
+import { loadStorePrices } from "@/lib/store-prices";
 import { db } from "@/db";
-import { projects, items, retails } from "@/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { projects, items } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
 import { projectItemsOrderBy } from "@/lib/projects/item-order";
 import { notFound } from "next/navigation";
 import { ProjectPageClient } from "./ProjectPageClient";
@@ -32,21 +33,13 @@ export default async function ProjectPage({
     notFound();
   }
 
-  let retailPriceMap: Record<string, string> = {};
-  let missingRetailCount = 0;
-  if (project.customerId && project.projectItems.length > 0) {
-    const itemIds = project.projectItems.map((pi) => pi.itemId);
-    const customerRetails = await db.query.retails.findMany({
-      where: and(
-        eq(retails.customerId, project.customerId),
-        inArray(retails.itemId, itemIds)
-      ),
-    });
-    customerRetails.forEach((r) => {
-      retailPriceMap[r.itemId] = r.price;
-    });
-    missingRetailCount = itemIds.length - customerRetails.length;
-  }
+  const itemIds = project.projectItems.map((pi) => pi.itemId);
+
+  const storePrices = await loadStorePrices(project.accountId, project.customerId, itemIds);
+
+  const retailPriceMap = storePrices.priceMap;
+
+  const missingRetailCount = project.customerId ? itemIds.length - storePrices.found : 0;
 
   const availableItems = await db.query.items.findMany({
     where: eq(items.accountId, accountId),

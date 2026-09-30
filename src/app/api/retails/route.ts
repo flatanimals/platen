@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { retails, customers, items } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
+import { getSkin } from "@/lib/skin";
 
 const createRetailSchema = z.object({
   customerId: z.string().uuid(),
@@ -29,6 +30,9 @@ export async function POST(request: NextRequest) {
     }
 
     const accountId = (session.user as any).accountId;
+    if ((await getSkin(accountId)) === "retailer") {
+      return NextResponse.json({ error: "Per-store prices are not available for retailer tenants" }, { status: 403 });
+    }
     const body = await request.json();
 
     // Check if this is a bulk upsert request

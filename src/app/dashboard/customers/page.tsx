@@ -6,11 +6,15 @@ import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
 import { emptyStateCopy } from "@/lib/empty-states";
 import { DeleteCustomerButton } from "./DeleteCustomerButton";
+import { getSkin } from "@/lib/skin";
+import { terms } from "@/lib/terms";
 
 export default async function CustomersPage() {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
 
+  const skin = await getSkin(accountId);
+  const t = terms(skin);
   const allCustomers = await db.query.customers.findMany({
     where: eq(customers.accountId, accountId),
     orderBy: [desc(customers.createdAt)],
@@ -20,26 +24,26 @@ export default async function CustomersPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Accounts</h1>
-          <p className="text-sm text-gray-500 mt-1">Retail doors you serve</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t.accounts}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t.accountsSubtitle}</p>
         </div>
         <Link
           href="/dashboard/customers/new"
           className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
         >
-          Add Account
+          {t.addAccount}
         </Link>
       </div>
 
       {allCustomers.length === 0 ? (
-        <EmptyState {...emptyStateCopy("accounts")} />
+        <EmptyState {...emptyStateCopy("accounts", { skin })} />
       ) : (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Account Name
+                  {t.accountName}
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Chain

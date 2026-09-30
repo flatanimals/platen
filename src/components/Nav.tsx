@@ -3,18 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { useTerms } from "./TermsProvider";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/dashboard/brands", label: "Brands" },
   { href: "/dashboard/items", label: "Items" },
-  { href: "/dashboard/customers", label: "Accounts" },
+  { href: "/dashboard/customers", label: "Accounts", termKey: "accounts" as const },
   { href: "/dashboard/projects", label: "Projects" },
   { href: "/dashboard/import", label: "Import" },
 ];
 
 export function Nav({ userName }: { userName?: string | null }) {
   const pathname = usePathname();
+  const t = useTerms();
 
   return (
     <nav className="bg-white border-b border-gray-200">
@@ -38,7 +40,7 @@ export function Nav({ userName }: { userName?: string | null }) {
                         : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
                     }`}
                   >
-                    {item.label}
+                    {"termKey" in item && item.termKey ? t[item.termKey] : item.label}
                   </Link>
                 );
               })}

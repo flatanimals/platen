@@ -2,9 +2,10 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { customers, items, retails } from "@/db/schema";
 import { eq, and, desc } from "drizzle-orm";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { PricingEditor } from "./PricingEditor";
+import { getTerms } from "@/lib/skin";
 
 export default async function CustomerPricingPage({
   params,
@@ -13,6 +14,8 @@ export default async function CustomerPricingPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  const t = await getTerms(accountId);
+  if (!t.storePricing) redirect(`/dashboard/customers/${params.id}`);
 
   const customer = await db.query.customers.findFirst({
     where: and(
@@ -55,7 +58,7 @@ export default async function CustomerPricingPage({
         <div>
           <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
             <Link href="/dashboard/customers" className="hover:text-blue-600">
-              Accounts
+              {t.accounts}
             </Link>
             <span>/</span>
             <Link
@@ -65,13 +68,13 @@ export default async function CustomerPricingPage({
               {customer.name}
             </Link>
             <span>/</span>
-            <span>Account Prices</span>
+            <span>{t.accountPrices}</span>
           </div>
           <h1 className="text-2xl font-bold text-gray-900">
-            Set Account Prices
+            {t.setAccountPrices}
           </h1>
           <p className="text-gray-600 mt-1">
-            Set door-specific prices for {customer.name}
+            {t.setPricesFor} {customer.name}
             {customer.chain && (
               <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
                 {customer.chain}
@@ -83,7 +86,7 @@ export default async function CustomerPricingPage({
           href={`/dashboard/customers/${customer.id}`}
           className="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
         >
-          Back to Account
+          {t.backToAccount}
         </Link>
       </div>
 

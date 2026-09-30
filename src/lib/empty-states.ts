@@ -1,3 +1,5 @@
+import type { Skin } from "./terms";
+
 export type EmptyStateAction = { label: string; href: string };
 
 export type EmptyStateCopy = {
@@ -16,7 +18,7 @@ const IMPORT: EmptyStateAction = { label: "Import a CSV", href: "/dashboard/impo
  * Order of play: catalog in (CSV is fastest) -> project -> preview -> PDF.
  * Neutral wording so it reads right for distributors and Shopify stores alike.
  */
-export function emptyStateCopy(screen: EmptyScreen, opts: { hasCatalog?: boolean } = {}): EmptyStateCopy {
+export function emptyStateCopy(screen: EmptyScreen, opts: { hasCatalog?: boolean; skin?: Skin } = {}): EmptyStateCopy {
   switch (screen) {
     case "items":
       return {
@@ -46,11 +48,17 @@ export function emptyStateCopy(screen: EmptyScreen, opts: { hasCatalog?: boolean
             secondary: { label: "Start an empty project", href: "/dashboard/projects/new" },
           };
     case "accounts":
-      return {
-        title: "No accounts yet",
-        body: "Accounts are the stores you print for. Add one to give it its own prices; catalog prices work without one.",
-        primary: { label: "Add an account", href: "/dashboard/customers/new" },
-      };
+      return opts.skin === "retailer"
+        ? {
+            title: "No stores yet",
+            body: "Add the stores you print tags for. Every store uses your catalog prices.",
+            primary: { label: "Add a store", href: "/dashboard/customers/new" },
+          }
+        : {
+            title: "No accounts yet",
+            body: "Accounts are the stores you print for. Add one to give it its own prices; catalog prices work without one.",
+            primary: { label: "Add an account", href: "/dashboard/customers/new" },
+          };
     case "dashboard":
       return {
         title: "Let's print your first sheet",
