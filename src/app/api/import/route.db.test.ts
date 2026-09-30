@@ -1,0 +1,125 @@
+/**
+ * #48 against a real Postgres: every import write runs in one transaction, so
+ * a row that fails mid-import rolls back the rows written before it.
+ *
+ * Needs DATABASE_URL pointing at a migrated Platen database, for example
+ *   export $(grep DATABASE_URL .env.local | xargs) && npx vitest run src/app/api/import
+ * It is skipped when DATABASE_URL is unset (CI has no Postgres). Each test
+ * uses a throwaway account that is deleted (cascade) afterwards.
+ */
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+import { randomUUID } from "crypto";
+
+const state = vi.hoisted(() => ({ accountId: "", failOnItemInsert: 0 }));
+
+vi.mock("@/lib/auth", () => ({
+  auth: async () => ({ user: { id: "user-db-test", accountId: state.accountId } }),
+}));
+
+// Wrap the real db so a test can make the Nth item insert fail with a real
+// Postgres error (22P02) inside the import transaction.
+vi.mock("@/db", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/db")>();
+  const { sql } = await import("drizzle-orm");
+  const schema = await import("@/db/schema");
+  const realDb = actual.db;
+  const wrapped = new Proxy(realDb, {
+    get(target, prop, receiver) {
+      if (prop !== "transaction") return Reflect.get(target, prop, receiver);
+      return (fn: (tx: unknown) => Promise<unknown>, config?: unknown) =>
+        target.transaction(async (tx) => {
+          let itemInserts = 0;
+          const txProxy = new Proxy(tx, {
+            get(t, p, r) {
+              if (p !== "insert") return Reflect.get(t, p, r);
+              return (table: unknown) => {
+                if (table === schema.items && ++itemInserts === state.failOnItemInsert) {
+                  const fail = () => t.execute(sql`SELECT 'not-a-price'::numeric`);
+                  return { values: () => ({ returning: fail }) };
+                }
+                return t.insert(table as typeof schema.items);
+              };
+            },
+          });
+          return fn(txProxy);
+        }, config as never);
+    },
+  });
+  return { db: wrapped };
+});
+
+const hasDb = !!process.env.DATABASE_URL;
+
+describe.skipIf(!hasDb)("import route against Postgres (#48)", () => {
+  let db: typeof import("@/db").db;
+  let schema: typeof import("@/db/schema");
+  let POST: typeof import("./route").POST;
+  let eq: typeof import("drizzle-orm").eq;
+
+  beforeAll(async () => {
+    ({ db } = await import("@/db"));
+    schema = await import("@/db/schema");
+    ({ POST } = await import("./route"));
+    ({ eq } = await import("drizzle-orm"));
+  });
+
+  beforeEach(async () => {
+    state.failOnItemInsert = 0;
+    state.accountId = randomUUID();
+    await db.insert(schema.accounts).values({ id: state.accountId, name: "vitest #48 rollback" });
+  });
+
+  afterAll(async () => {
+    await db.delete(schema.accounts).where(eq(schema.accounts.name, "vitest #48 rollback"));
+  });
+
+  async function importCsv(csv: string) {
+    const form = new FormData();
+    form.append("file", new File([csv], "rollback.csv", { type: "text/csv" }));
+    form.append("action", "import");
+    const res = await POST(new NextRequest("http://localhost/api/import", { method: "POST", body: form }));
+    return { status: res.status, body: await res.json() };
+  }
+
+  async function counts() {
+    const [b, p, i] = await Promise.all([
+      db.select().from(schema.brands).where(eq(schema.brands.accountId, state.accountId)),
+      db.select().from(schema.packages).where(eq(schema.packages.accountId, state.accountId)),
+      db.select().from(schema.items).where(eq(schema.items.accountId, state.accountId)),
+    ]);
+    return { brands: b.length, packages: p.length, items: i.length };
+  }
+
+  const csv = `URL handle,Title,Vendor,Status,Option1 name,Option1 value,SKU,Barcodes,Price
+qa-good-first,QA Good First,QA Goods,active,Title,Default Title,QA-GF-1,,7.00
+qa-bad-second,QA Bad Second,QA Goods,active,Title,Default Title,QA-BS-2,,$8.00
+qa-good-third,QA Good Third,QA Goods,active,Title,Default Title,QA-GT-3,,9.00`;
+
+  it("imports the issue's file, including '$8.00', in full", async () => {
+    const res = await importCsv(csv);
+    expect(res.status).toBe(200);
+    const saved = await db.select().from(schema.items).where(eq(schema.items.accountId, state.accountId));
+    expect(saved.map((i) => [i.sku, i.price]).sort()).toEqual([
+      ["QA-BS-2", "8.00"],
+      ["QA-GF-1", "7.00"],
+      ["QA-GT-3", "9.00"],
+    ]);
+  });
+
+  it("rolls back every write when row 3 fails mid-import and returns 422 with that row", async () => {
+    state.failOnItemInsert = 2; // second item = CSV row 3
+    const res = await importCsv(csv);
+    expect(res.status).toBe(422);
+    expect(res.body.failedRows).toEqual([3]);
+    // Row 2's brand, package and item were written before the failure; all gone.
+    expect(await counts()).toEqual({ brands: 0, packages: 0, items: 0 });
+  });
+
+  it("rejects a non-numeric price with 422 before writing anything", async () => {
+    const res = await importCsv(csv.replace("$8.00", "abc"));
+    expect(res.status).toBe(422);
+    expect(res.body.failedRows).toEqual([3]);
+    expect(await counts()).toEqual({ brands: 0, packages: 0, items: 0 });
+  });
+});

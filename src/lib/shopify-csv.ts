@@ -16,6 +16,7 @@
  */
 
 import Papa from "papaparse";
+import { parsePrice } from "./price";
 
 const HEADER_ALIASES: Record<string, string[]> = {
   handle: ["url handle", "handle"],
@@ -75,6 +76,7 @@ export interface ParsedShopifyVariant {
   compareAtPrice: string | null;
   barcode: string | null;
   externalId: string;
+  warnings: string[];
 }
 
 export interface ShopifyMappedItem {
@@ -100,7 +102,17 @@ export interface ShopifyParseResult {
   warnings: ShopifyWarning[];
   skipped: SkippedRow[];
   flagged: FlaggedRow[];
+  /** Rows rejected by validation. Any entry blocks the import (#48). */
+  invalid: InvalidRow[];
   detectedFormat: "current" | "legacy";
+}
+
+export interface InvalidRow {
+  rowNumber: number;
+  field: "price";
+  value: string;
+  message: string;
+  handle: string;
 }
 
 export interface ShopifyWarning {
@@ -341,6 +353,7 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
     warnings: [],
     skipped: [],
     flagged: [],
+    invalid: [],
     detectedFormat: detectFormat(csvContent),
   };
 
@@ -462,14 +475,40 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
       continue;
     }
 
-    if (!row.price) {
-      result.skipped.push({
-        rowNumber,
-        reason: "no_price",
-        handle: row.handle,
-        title: currentProduct.title,
-      });
+    // Same parser as the import writes with (#48). Blank → skipped as
+    // "no price" (never $0.00); anything else that isn't money → rejected.
+    const price = parsePrice(row.price);
+    if (!price.ok) {
+      if (price.reason === "blank") {
+        result.skipped.push({
+          rowNumber,
+          reason: "no_price",
+          handle: row.handle,
+          title: currentProduct.title,
+        });
+      } else {
+        result.invalid.push({
+          rowNumber,
+          field: "price",
+          value: row.price,
+          message: price.message,
+          handle: row.handle,
+        });
+      }
       continue;
+    }
+
+    // Compare-at is stored, never rendered, and must never block the import
+    // (PRD §4): a value that isn't money is dropped with a warning.
+    const variantWarnings: string[] = [];
+    let compareAtPrice: string | null = null;
+    if (row.compare_at_price) {
+      const compareAt = parsePrice(row.compare_at_price);
+      if (compareAt.ok) {
+        compareAtPrice = compareAt.value;
+      } else {
+        variantWarnings.push(`Compare-at price ignored: ${compareAt.message}`);
+      }
     }
 
     const optionValues = [row.option1_value, row.option2_value, row.option3_value];
@@ -519,10 +558,11 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
       skuGenerated,
       skuSource,
       optionValues,
-      price: row.price,
-      compareAtPrice: row.compare_at_price || null,
+      price: price.value,
+      compareAtPrice,
       barcode: parsedBarcode,
       externalId: generateExternalId(row.handle, optionValues),
+      warnings: variantWarnings,
     });
   }
 
@@ -533,7 +573,7 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
     const packageName = buildPackageName(product.variants[0]?.optionValues || []);
 
     for (const variant of product.variants) {
-      const itemWarnings: string[] = [];
+      const itemWarnings: string[] = [...variant.warnings];
       if (variant.skuGenerated) {
         itemWarnings.push("SKU was auto-generated");
       }

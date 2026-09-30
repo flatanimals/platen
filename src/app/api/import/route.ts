@@ -5,6 +5,7 @@ import { brands, packages, items, imports, importPriceChanges } from "@/db/schem
 import { eq, and } from "drizzle-orm";
 import Papa from "papaparse";
 import { z } from "zod";
+import { parsePrice } from "@/lib/price";
 import {
   isShopifyFormat,
   parseShopifyCsv,
@@ -14,7 +15,10 @@ import {
   type ShopifyToPlatenResult,
   type SkippedRow,
   type FlaggedRow,
+  type ShopifyParseResult,
 } from "@/lib/shopify-csv";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 interface PriceChange {
   itemId: string;
@@ -147,12 +151,16 @@ function parseAndValidateRows(csvContent: string): { rows: ParsedRow[]; parseErr
           message: "Item price is required when SKU is provided",
         });
       } else {
-        const priceNum = parseFloat(itemPrice);
-        if (isNaN(priceNum) || priceNum < 0) {
+        // Same parser the Shopify path uses (#48); import writes the
+        // normalized value, so preview and import agree.
+        const price = parsePrice(itemPrice);
+        if (price.ok) {
+          row.item_price = price.value;
+        } else {
           errors.push({
             row: rowNumber,
             field: "item_price",
-            message: "Item price must be a valid positive number",
+            message: price.message,
           });
         }
       }
@@ -269,10 +277,23 @@ export async function POST(request: NextRequest) {
       }
 
       if (action === "import") {
-        const result = await performImport(accountId, rows, file.name);
+        // Same validation as preview: any rejected row blocks the whole import.
+        const errors = [
+          ...parseErrors.map((msg) => ({ row: 0, field: "parse", message: msg })),
+          ...rows.flatMap((r) => r.errors),
+        ];
+        if (errors.length > 0) {
+          return validationFailedResponse(errors);
+        }
+        const outcome = await runImportTransaction((tx, progress) =>
+          performImport(tx, progress, accountId, rows, file.name)
+        );
+        if (!outcome.ok) {
+          return outcome.response;
+        }
         return NextResponse.json({
           success: true,
-          result,
+          result: outcome.result,
         });
       }
 
@@ -315,17 +336,35 @@ async function handleShopifyImport(
         hasBrand: !!row.brand_name,
         hasPackage: !!row.package_name,
         hasItem: !!row.item_sku,
-        errors: [] as { row: number; field: string; message: string }[],
+        errors: [] as ValidationError[],
         warnings: itemWarnings,
-        status: itemWarnings.length > 0 ? ("warning" as const) : ("ok" as const),
+        status: (itemWarnings.length > 0 ? "warning" : "ok") as "ok" | "warning" | "error",
       };
     });
 
-    const allErrors = parseResult.parseErrors.map((msg) => ({
-      row: 0,
-      field: "parse",
-      message: msg,
-    }));
+    // Rows the price parser rejected are shown as errors, in row order.
+    for (const bad of parseResult.invalid) {
+      preview.push({
+        rowNumber: bad.rowNumber,
+        brandName: null,
+        packageName: null,
+        itemSku: null,
+        itemSkuGenerated: false,
+        itemName: null,
+        itemPrice: bad.value || null,
+        itemCompareAtPrice: null,
+        itemExternalId: null,
+        hasBrand: false,
+        hasPackage: false,
+        hasItem: false,
+        errors: [{ row: bad.rowNumber, field: bad.field, message: bad.message }],
+        warnings: [],
+        status: "error",
+      });
+    }
+    preview.sort((a, b) => a.rowNumber - b.rowNumber);
+
+    const allErrors = shopifyValidationErrors(parseResult);
 
     return NextResponse.json({
       success: true,
@@ -350,8 +389,19 @@ async function handleShopifyImport(
   }
 
   if (action === "import") {
-    const rows = transformShopifyRowsToParsedRows(transformed);
-    const result = await performShopifyImport(accountId, rows, transformed.rows, fileName);
+    // Same validation as preview: any rejected row blocks the whole import.
+    const errors = shopifyValidationErrors(parseResult);
+    if (errors.length > 0) {
+      return validationFailedResponse(errors);
+    }
+    const rows = transformShopifyRowsToParsedRows(transformed, parseResult);
+    const outcome = await runImportTransaction((tx, progress) =>
+      performShopifyImport(tx, progress, accountId, rows, transformed.rows, fileName)
+    );
+    if (!outcome.ok) {
+      return outcome.response;
+    }
+    const result = outcome.result;
     return NextResponse.json({
       success: true,
       format: "shopify",
@@ -372,9 +422,78 @@ async function handleShopifyImport(
   return NextResponse.json({ error: "Invalid action. Use 'preview' or 'import'" }, { status: 400 });
 }
 
-function transformShopifyRowsToParsedRows(transformed: ShopifyToPlatenResult): ParsedRow[] {
+/**
+ * Errors that block a Shopify import. Preview and import both use this, so
+ * the preview's canImport and the import's accept/reject always agree (#48).
+ */
+function shopifyValidationErrors(parseResult: ShopifyParseResult): ValidationError[] {
+  return [
+    ...parseResult.parseErrors.map((msg) => ({ row: 0, field: "parse", message: msg })),
+    ...parseResult.invalid.map((bad) => ({ row: bad.rowNumber, field: bad.field, message: bad.message })),
+  ];
+}
+
+function validationFailedResponse(errors: ValidationError[]): NextResponse {
+  const failedRows = Array.from(new Set(errors.map((e) => e.row).filter((n) => n > 0))).sort((a, b) => a - b);
+  return NextResponse.json(
+    {
+      success: false,
+      error: failedRows.length > 0
+        ? `Import rejected: fix row${failedRows.length === 1 ? "" : "s"} ${failedRows.join(", ")} and try again. Nothing was imported.`
+        : "Import rejected: the file could not be parsed. Nothing was imported.",
+      failedRows,
+      errors,
+    },
+    { status: 422 }
+  );
+}
+
+class ImportRowError extends Error {
+  constructor(public rowNumber: number, public cause: unknown) {
+    super(`Import failed at row ${rowNumber}`);
+  }
+}
+
+/** Postgres data-exception (22xxx) or integrity-constraint (23xxx) error. */
+function isRowDataError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && (code.startsWith("22") || code.startsWith("23"));
+}
+
+/**
+ * Runs every import write in one transaction, so a failure leaves no partial
+ * rows (#48). A row whose data the database rejects returns 422 with its row
+ * number; anything else is re-thrown (the transaction is still rolled back).
+ */
+async function runImportTransaction(
+  work: (tx: Tx, progress: { rowNumber: number }) => Promise<ImportResult>
+): Promise<{ ok: true; result: ImportResult } | { ok: false; response: NextResponse }> {
+  const progress = { rowNumber: 0 };
+  try {
+    const result = await db.transaction((tx) => work(tx, progress));
+    return { ok: true, result };
+  } catch (error) {
+    if (progress.rowNumber > 0 && isRowDataError(error)) {
+      console.error(new ImportRowError(progress.rowNumber, error));
+      const response = validationFailedResponse([
+        {
+          row: progress.rowNumber,
+          field: "row",
+          message: `Row ${progress.rowNumber} could not be saved: ${(error as Error).message}`,
+        },
+      ]);
+      return { ok: false, response };
+    }
+    throw error;
+  }
+}
+
+function transformShopifyRowsToParsedRows(
+  transformed: ShopifyToPlatenResult,
+  parseResult: ShopifyParseResult
+): ParsedRow[] {
   return transformed.rows.map((row, idx) => ({
-    rowNumber: idx + 2,
+    rowNumber: parseResult.items[idx]?.sourceRowNumber ?? idx + 2,
     raw: {
       manufacturer_name: "",
       brand_name: row.brand_name,
@@ -413,6 +532,8 @@ interface ShopifyImportRow {
 }
 
 async function performShopifyImport(
+  tx: Tx,
+  progress: { rowNumber: number },
   accountId: string,
   rows: ParsedRow[],
   shopifyRows: ShopifyImportRow[],
@@ -432,14 +553,14 @@ async function performShopifyImport(
   const brandCache = new Map<string, string>();
   const packageCache = new Map<string, string>();
 
-  const existingBrands = await db.query.brands.findMany({
+  const existingBrands = await tx.query.brands.findMany({
     where: eq(brands.accountId, accountId),
   });
   for (const b of existingBrands) {
     brandCache.set(b.name.toLowerCase().trim(), b.id);
   }
 
-  const existingPackages = await db.query.packages.findMany({
+  const existingPackages = await tx.query.packages.findMany({
     where: eq(packages.accountId, accountId),
   });
   // Default (brand-level) packages are keyed apart from named packages, so a
@@ -451,7 +572,7 @@ async function performShopifyImport(
     packageCache.set(packageKey(p.brandId, { name: p.name, isDefault: p.isDefault }), p.id);
   }
 
-  const existingItems = await db.query.items.findMany({
+  const existingItems = await tx.query.items.findMany({
     where: eq(items.accountId, accountId),
   });
   const itemCache = new Map<string, { id: string; price: string }>();
@@ -462,6 +583,7 @@ async function performShopifyImport(
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const shopifyRow = shopifyRows[i];
+    progress.rowNumber = row.rowNumber;
     const { raw, hasBrand, hasItem } = row;
     // A Default Title variant has no package of its own; link it to the
     // brand's default package so the Vendor (brand) is not dropped (#44).
@@ -477,7 +599,7 @@ async function performShopifyImport(
       if (existingBrandId) {
         brandId = existingBrandId;
       } else {
-        const [newBrand] = await db
+        const [newBrand] = await tx
           .insert(brands)
           .values({
             accountId,
@@ -499,7 +621,7 @@ async function performShopifyImport(
       if (existingPackageId) {
         packageId = existingPackageId;
       } else {
-        const [newPackage] = await db
+        const [newPackage] = await tx
           .insert(packages)
           .values({
             accountId,
@@ -528,7 +650,7 @@ async function performShopifyImport(
         const newPrice = parseFloat(raw.item_price.trim()).toFixed(2);
         const priceChanged = oldPrice !== newPrice;
 
-        await db
+        await tx
           .update(items)
           .set({
             name: raw.item_name.trim(),
@@ -552,7 +674,7 @@ async function performShopifyImport(
           });
         }
       } else {
-        const [newItem] = await db
+        const [newItem] = await tx
           .insert(items)
           .values({
             accountId,
@@ -572,10 +694,11 @@ async function performShopifyImport(
     }
   }
 
+  progress.rowNumber = 0;
   result.priceChanges = priceChanges;
 
   if (priceChanges.length > 0) {
-    const [importRecord] = await db
+    const [importRecord] = await tx
       .insert(imports)
       .values({
         accountId,
@@ -589,7 +712,7 @@ async function performShopifyImport(
 
     result.importId = importRecord.id;
 
-    await db.insert(importPriceChanges).values(
+    await tx.insert(importPriceChanges).values(
       priceChanges.map((pc) => ({
         importId: importRecord.id,
         itemId: pc.itemId,
@@ -602,7 +725,13 @@ async function performShopifyImport(
   return result;
 }
 
-async function performImport(accountId: string, rows: ParsedRow[], fileName?: string): Promise<ImportResult> {
+async function performImport(
+  tx: Tx,
+  progress: { rowNumber: number },
+  accountId: string,
+  rows: ParsedRow[],
+  fileName?: string
+): Promise<ImportResult> {
   const result: ImportResult = {
     brands: { created: 0, updated: 0 },
     packages: { created: 0, updated: 0 },
@@ -618,21 +747,21 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
   const brandCache = new Map<string, string>();
   const packageCache = new Map<string, string>();
 
-  const existingBrands = await db.query.brands.findMany({
+  const existingBrands = await tx.query.brands.findMany({
     where: eq(brands.accountId, accountId),
   });
   for (const b of existingBrands) {
     brandCache.set(b.name.toLowerCase().trim(), b.id);
   }
 
-  const existingPackages = await db.query.packages.findMany({
+  const existingPackages = await tx.query.packages.findMany({
     where: eq(packages.accountId, accountId),
   });
   for (const p of existingPackages) {
     packageCache.set(`${p.brandId}|${p.name.toLowerCase().trim()}`, p.id);
   }
 
-  const existingItems = await db.query.items.findMany({
+  const existingItems = await tx.query.items.findMany({
     where: eq(items.accountId, accountId),
   });
   const itemCache = new Map<string, { id: string; price: string }>();
@@ -641,6 +770,7 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
   }
 
   for (const row of validRows) {
+    progress.rowNumber = row.rowNumber;
     const { raw, hasBrand, hasPackage, hasItem } = row;
 
     let brandId: string | null = null;
@@ -659,7 +789,7 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
           updateData.manufacturerName = raw.manufacturer_name.trim();
         }
         if (Object.keys(updateData).length > 0) {
-          await db
+          await tx
             .update(brands)
             .set({ ...updateData, updatedAt: new Date() })
             .where(and(eq(brands.id, existingBrandId), eq(brands.accountId, accountId)));
@@ -667,7 +797,7 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
         }
         brandId = existingBrandId;
       } else {
-        const [newBrand] = await db
+        const [newBrand] = await tx
           .insert(brands)
           .values({
             accountId,
@@ -698,7 +828,7 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
           updateData.description = raw.package_description.trim();
         }
         if (Object.keys(updateData).length > 0) {
-          await db
+          await tx
             .update(packages)
             .set({ ...updateData, updatedAt: new Date() })
             .where(and(eq(packages.id, existingPackageId), eq(packages.accountId, accountId)));
@@ -706,7 +836,7 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
         }
         packageId = existingPackageId;
       } else {
-        const [newPackage] = await db
+        const [newPackage] = await tx
           .insert(packages)
           .values({
             accountId,
@@ -732,7 +862,7 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
         const newPrice = parseFloat(raw.item_price.trim()).toFixed(2);
         const priceChanged = oldPrice !== newPrice;
 
-        await db
+        await tx
           .update(items)
           .set({
             name: raw.item_name.trim(),
@@ -754,7 +884,7 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
           });
         }
       } else {
-        const [newItem] = await db
+        const [newItem] = await tx
           .insert(items)
           .values({
             accountId,
@@ -773,10 +903,11 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
     }
   }
 
+  progress.rowNumber = 0;
   result.priceChanges = priceChanges;
 
   if (priceChanges.length > 0) {
-    const [importRecord] = await db
+    const [importRecord] = await tx
       .insert(imports)
       .values({
         accountId,
@@ -790,7 +921,7 @@ async function performImport(accountId: string, rows: ParsedRow[], fileName?: st
 
     result.importId = importRecord.id;
 
-    await db.insert(importPriceChanges).values(
+    await tx.insert(importPriceChanges).values(
       priceChanges.map((pc) => ({
         importId: importRecord.id,
         itemId: pc.itemId,

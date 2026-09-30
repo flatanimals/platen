@@ -1,0 +1,153 @@
+/**
+ * #48: preview and import use the same price parser and the same validation,
+ * so a row the preview rejects is a row the import rejects (422, nothing
+ * written), and a file the preview accepts is written with the prices the
+ * preview showed. The database is faked here; the real-Postgres rollback test
+ * lives in route.db.test.ts.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+
+const ACCOUNT = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+
+vi.mock("@/lib/auth", () => ({
+  auth: async () => ({ user: { id: "user-a", accountId: ACCOUNT } }),
+}));
+
+const { written, transaction } = vi.hoisted(() => ({
+  written: [] as { table: unknown; values: Record<string, unknown> }[],
+  transaction: vi.fn(),
+}));
+
+vi.mock("@/db", () => {
+  let nextId = 1;
+  const tx = {
+    query: {
+      brands: { findMany: async () => [] },
+      packages: { findMany: async () => [] },
+      items: { findMany: async () => [] },
+    },
+    insert: (table: unknown) => ({
+      values: (values: Record<string, unknown> | Record<string, unknown>[]) => {
+        for (const v of Array.isArray(values) ? values : [values]) written.push({ table, values: v });
+        const row = { id: `id-${nextId++}`, ...(Array.isArray(values) ? values[0] : values) };
+        return { returning: async () => [row], then: (ok: (v: unknown) => void) => ok(undefined) };
+      },
+    }),
+    update: () => ({ set: () => ({ where: async () => undefined }) }),
+  };
+  transaction.mockImplementation(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx));
+  return { db: { transaction } };
+});
+
+import { POST } from "./route";
+import { items as itemsTable } from "@/db/schema";
+
+function request(csv: string, action: "preview" | "import") {
+  const form = new FormData();
+  form.append("file", new File([csv], "test.csv", { type: "text/csv" }));
+  form.append("action", action);
+  return new NextRequest("http://localhost/api/import", { method: "POST", body: form });
+}
+
+async function call(csv: string, action: "preview" | "import") {
+  const res = await POST(request(csv, action));
+  return { status: res.status, body: await res.json() };
+}
+
+function writtenItemPrices() {
+  return written.filter((w) => w.table === itemsTable).map((w) => [w.values.sku, w.values.price]);
+}
+
+const SHOPIFY_HEADER = "URL handle,Title,Vendor,Status,Option1 name,Option1 value,SKU,Barcodes,Price";
+const PLATEN_HEADER = "brand_name,package_name,item_name,item_sku,item_price";
+
+beforeEach(() => {
+  written.length = 0;
+  transaction.mockClear();
+});
+
+describe("Shopify import: preview and import agree on prices (#48)", () => {
+  const good = `${SHOPIFY_HEADER}
+qa-good-first,QA Good First,QA Goods,active,Title,Default Title,QA-GF-1,,7.00
+qa-bad-second,QA Bad Second,QA Goods,active,Title,Default Title,QA-BS-2,,$8.00
+qa-good-third,QA Good Third,QA Goods,active,Title,Default Title,QA-GT-3,,"1,234.5"
+qa-blank,QA Blank,QA Goods,active,Title,Default Title,QA-BL-4,,`;
+
+  it("accepts '$8.00' and '1,234.5' in preview and writes the same normalized prices on import", async () => {
+    const preview = await call(good, "preview");
+    expect(preview.status).toBe(200);
+    expect(preview.body.canImport).toBe(true);
+    expect(preview.body.errors).toEqual([]);
+    const previewPrices = preview.body.preview.map((r: { itemSku: string; itemPrice: string }) => [r.itemSku, r.itemPrice]);
+    expect(previewPrices).toEqual([
+      ["QA-GF-1", "7.00"],
+      ["QA-BS-2", "8.00"],
+      ["QA-GT-3", "1234.50"],
+    ]);
+    // Blank price: skipped and counted, never $0.00.
+    expect(preview.body.summary.skippedByReason.no_price).toBe(1);
+
+    const imported = await call(good, "import");
+    expect(imported.status).toBe(200);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(writtenItemPrices()).toEqual(previewPrices);
+  });
+
+  it("flags 'abc' and '-5' in preview and the import rejects the same rows with 422, writing nothing", async () => {
+    const bad = `${SHOPIFY_HEADER}
+qa-good-first,QA Good First,QA Goods,active,Title,Default Title,QA-GF-1,,7.00
+qa-bad-second,QA Bad Second,QA Goods,active,Title,Default Title,QA-BS-2,,abc
+qa-bad-third,QA Bad Third,QA Goods,active,Title,Default Title,QA-BT-3,,-5`;
+
+    const preview = await call(bad, "preview");
+    expect(preview.body.canImport).toBe(false);
+    const previewErrorRows = preview.body.errors.map((e: { row: number }) => e.row);
+    expect(previewErrorRows).toEqual([3, 4]);
+    const statusByRow = Object.fromEntries(
+      preview.body.preview.map((r: { rowNumber: number; status: string }) => [r.rowNumber, r.status])
+    );
+    expect(statusByRow).toMatchObject({ 3: "error", 4: "error" });
+
+    const imported = await call(bad, "import");
+    expect(imported.status).toBe(422);
+    expect(imported.body.success).toBe(false);
+    expect(imported.body.failedRows).toEqual(previewErrorRows);
+    expect(imported.body.error).toContain("3, 4");
+    expect(transaction).not.toHaveBeenCalled();
+    expect(written).toEqual([]);
+  });
+});
+
+describe("Platen CSV import: same parser, same agreement (#48)", () => {
+  it("accepts '$8.00' and '1,234.50' and writes normalized prices", async () => {
+    const csv = `${PLATEN_HEADER}
+Acme,750ml,Good,P-1,$8.00
+Acme,750ml,Grouped,P-2,"1,234.50"`;
+    const preview = await call(csv, "preview");
+    expect(preview.body.canImport).toBe(true);
+    expect(preview.body.preview.map((r: { itemPrice: string }) => r.itemPrice)).toEqual(["8.00", "1234.50"]);
+
+    const imported = await call(csv, "import");
+    expect(imported.status).toBe(200);
+    expect(writtenItemPrices()).toEqual([
+      ["P-1", "8.00"],
+      ["P-2", "1234.50"],
+    ]);
+  });
+
+  it("rejects '8abc' (which parseFloat used to accept) in both preview and import", async () => {
+    const csv = `${PLATEN_HEADER}
+Acme,750ml,Good,P-1,7.00
+Acme,750ml,Bad,P-2,8abc`;
+    const preview = await call(csv, "preview");
+    expect(preview.body.canImport).toBe(false);
+    expect(preview.body.errors.map((e: { row: number }) => e.row)).toEqual([3]);
+
+    const imported = await call(csv, "import");
+    expect(imported.status).toBe(422);
+    expect(imported.body.failedRows).toEqual([3]);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(written).toEqual([]);
+  });
+});

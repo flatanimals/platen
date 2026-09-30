@@ -647,3 +647,36 @@ tee,,,,Medium,TEE-M,20.00,`;
     }
   });
 });
+
+describe("price parsing in the Shopify parser (#48)", () => {
+  const header = "URL handle,Title,Vendor,SKU,Price,Compare-at price,Status";
+
+  it("normalizes '$8.00' and '1,234.5', skips blank, and rejects non-numeric prices by row", () => {
+    const csv = `${header}
+a,A,V,A-1,$8.00,,active
+b,B,V,B-1,"1,234.5",,active
+c,C,V,C-1,,,active
+d,D,V,D-1,abc,,active
+e,E,V,E-1,-3,,active`;
+    const result = parseShopifyCsv(csv);
+    expect(result.items.map((i) => [i.sku, i.price])).toEqual([
+      ["A-1", "8.00"],
+      ["B-1", "1234.50"],
+    ]);
+    expect(result.skipped.map((s) => [s.rowNumber, s.reason])).toEqual([[4, "no_price"]]);
+    expect(result.invalid.map((r) => [r.rowNumber, r.field, r.value])).toEqual([
+      [5, "price", "abc"],
+      [6, "price", "-3"],
+    ]);
+  });
+
+  it("drops a non-numeric compare-at price with a warning instead of blocking the row", () => {
+    const csv = `${header}
+a,A,V,A-1,8.00,$10.00,active
+b,B,V,B-1,8.00,n/a,active`;
+    const result = parseShopifyCsv(csv);
+    expect(result.invalid).toEqual([]);
+    expect(result.items.map((i) => i.compareAtPrice)).toEqual(["10.00", null]);
+    expect(result.items[1].warnings.join(" ")).toContain("Compare-at price ignored");
+  });
+});
