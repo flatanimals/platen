@@ -76,7 +76,10 @@ describe("mapProjectItemToTagData", () => {
     expect(tagData.description).toBeNull();
 
     const html = generateThemedTagCellHTML(tagData, getDefaultTemplate());
-    expect(html).not.toContain("tag-package");
+    // Since #43 the identity line shows the item name; a default package
+    // adds no package text to it.
+    expect(html).toMatch(/class="tag-package"[^>]*>No SKU No Barcode<\/div>/);
+    expect(html).not.toContain("·");
     expect(html).toContain("Minimal Co");
   });
 

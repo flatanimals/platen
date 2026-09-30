@@ -78,6 +78,34 @@ function extractBrandAndPackage(
   };
 }
 
+/**
+ * The item identity line every theme prints under the brand (#43):
+ * "Pale Ale · 6-Pack Bottles". Tag truth is name + package + price.
+ * Never prints the same words twice: drops a leading brand the mapper
+ * prefixed (or the item name already carried), a trailing package the
+ * Shopify importer appends ("Tee - Small / White"), and a name that only
+ * repeats the brand or package.
+ */
+export function itemIdentityLine(brand: string, productName: string, packageName: string): string {
+  let name = productName.trim();
+  const b = brand.trim();
+  const pkg = packageName.trim();
+  const lower = (x: string) => x.toLowerCase();
+  while (b && lower(name).startsWith(lower(b) + " ")) {
+    name = name.slice(b.length).trim();
+  }
+  if (pkg) {
+    for (const sep of [" - ", " "]) {
+      if (lower(name).endsWith(lower(sep + pkg))) {
+        name = name.slice(0, name.length - (sep + pkg).length).trim();
+        break;
+      }
+    }
+  }
+  if (lower(name) === lower(b) || lower(name) === lower(pkg)) name = "";
+  return [name, pkg].filter(Boolean).join(" · ");
+}
+
 interface ThemeRenderContext {
   tag: TagData;
   template: ShelfTemplate;
@@ -86,6 +114,7 @@ interface ThemeRenderContext {
   brand: string;
   packageName: string;
   productName: string;
+  itemLine: string;
   priceFontSize: string;
   nameFontSize: string;
 }
@@ -124,6 +153,7 @@ function getCtx(
     brand,
     packageName,
     productName,
+    itemLine: itemIdentityLine(brand, productName, packageName),
     priceFontSize,
     nameFontSize,
   };
@@ -157,7 +187,7 @@ function wrapCell(
 }
 
 function renderStandardSplit(ctx: ThemeRenderContext): string {
-  const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
+  const { tag, colors, brand, itemLine, priceFontSize, nameFontSize } = ctx;
 
   const skuSection = tag.sku ? `
     <div class="tag-header" style="
@@ -184,7 +214,7 @@ function renderStandardSplit(ctx: ThemeRenderContext): string {
       text-overflow: ellipsis;
       white-space: nowrap;
     ">${escapeHtml(brand)}</div>
-    ${packageName ? `<div class="tag-package" style="
+    ${itemLine ? `<div class="tag-package" style="
       font-size: 7pt;
       color: ${colors.foreground};
       opacity: 0.8;
@@ -193,7 +223,7 @@ function renderStandardSplit(ctx: ThemeRenderContext): string {
       text-overflow: ellipsis;
       white-space: nowrap;
       flex-grow: 1;
-    ">${escapeHtml(packageName)}</div>` : `<div style="flex-grow: 1;"></div>`}
+    ">${escapeHtml(itemLine)}</div>` : `<div style="flex-grow: 1;"></div>`}
     <div class="tag-price" style="
       font-size: ${priceFontSize};
       font-weight: bold;
@@ -207,7 +237,7 @@ function renderStandardSplit(ctx: ThemeRenderContext): string {
 }
 
 function renderPriceHero(ctx: ThemeRenderContext): string {
-  const { tag, template, colors, brand, packageName } = ctx;
+  const { tag, template, colors, brand, itemLine } = ctx;
   const { size } = template;
 
   const heroSize =
@@ -250,7 +280,7 @@ function renderPriceHero(ctx: ThemeRenderContext): string {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    ">${escapeHtml(packageName || "")}</div>
+    ">${escapeHtml(itemLine)}</div>
     <div style="flex-grow: 1;"></div>
     <div style="
       font-size: ${heroSize};
@@ -275,7 +305,7 @@ function imageWithFallback(imageHtml: string, fallbackHtml: string): string {
 }
 
 function renderImageStrip(ctx: ThemeRenderContext): string {
-  const { tag, template, colors, brand, packageName, priceFontSize } = ctx;
+  const { tag, template, colors, brand, itemLine, priceFontSize } = ctx;
   const { size } = template;
 
   const imageWidth = Math.min(size.widthPt * 0.3, 80);
@@ -340,7 +370,7 @@ function renderImageStrip(ctx: ThemeRenderContext): string {
           text-overflow: ellipsis;
           white-space: nowrap;
           flex-grow: 1;
-        ">${escapeHtml(packageName || "")}</div>
+        ">${escapeHtml(itemLine)}</div>
         <div style="
           font-size: ${priceFontSize};
           font-weight: bold;
@@ -356,7 +386,7 @@ function renderImageStrip(ctx: ThemeRenderContext): string {
 }
 
 function renderPromoFlood(ctx: ThemeRenderContext): string {
-  const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
+  const { tag, colors, brand, itemLine, priceFontSize, nameFontSize } = ctx;
 
   const content = `
     <div style="
@@ -398,7 +428,7 @@ function renderPromoFlood(ctx: ThemeRenderContext): string {
       text-overflow: ellipsis;
       white-space: nowrap;
       flex-grow: 1;
-    ">${escapeHtml(packageName || "")}</div>
+    ">${escapeHtml(itemLine)}</div>
     <div style="
       font-size: ${priceFontSize};
       font-weight: 900;
@@ -412,7 +442,7 @@ function renderPromoFlood(ctx: ThemeRenderContext): string {
 }
 
 function renderBrandForward(ctx: ThemeRenderContext): string {
-  const { tag, template, colors, brand, packageName, priceFontSize } = ctx;
+  const { tag, template, colors, brand, itemLine, priceFontSize } = ctx;
   const { size } = template;
 
   const brandSize =
@@ -458,7 +488,7 @@ function renderBrandForward(ctx: ThemeRenderContext): string {
       text-overflow: ellipsis;
       white-space: nowrap;
       flex-grow: 1;
-    ">${escapeHtml(packageName || "")}</div>
+    ">${escapeHtml(itemLine)}</div>
     <div style="
       font-size: ${priceFontSize};
       font-weight: bold;
@@ -472,7 +502,7 @@ function renderBrandForward(ctx: ThemeRenderContext): string {
 }
 
 function renderStackRail(ctx: ThemeRenderContext): string {
-  const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
+  const { tag, colors, brand, itemLine, priceFontSize, nameFontSize } = ctx;
 
   const content = `
     <div style="
@@ -515,7 +545,7 @@ function renderStackRail(ctx: ThemeRenderContext): string {
           text-overflow: ellipsis;
           white-space: nowrap;
           flex-grow: 1;
-        ">${escapeHtml(packageName || "")}</div>
+        ">${escapeHtml(itemLine)}</div>
         <div style="
           font-size: ${priceFontSize};
           font-weight: bold;
@@ -531,7 +561,7 @@ function renderStackRail(ctx: ThemeRenderContext): string {
 }
 
 function renderPackCount(ctx: ThemeRenderContext): string {
-  const { tag, colors, brand, packageName, priceFontSize } = ctx;
+  const { tag, colors, brand, packageName, itemLine, priceFontSize } = ctx;
 
   const packMatch = packageName?.match(/(\d+)[-\s]?(?:pack|pk|ct)/i);
   const packCount = packMatch ? packMatch[1] : null;
@@ -576,7 +606,7 @@ function renderPackCount(ctx: ThemeRenderContext): string {
       text-overflow: ellipsis;
       white-space: nowrap;
       flex-grow: 1;
-    ">${escapeHtml(packageName || "")}</div>
+    ">${escapeHtml(itemLine)}</div>
     <div style="
       font-size: ${priceFontSize};
       font-weight: bold;
@@ -590,7 +620,7 @@ function renderPackCount(ctx: ThemeRenderContext): string {
 }
 
 function renderCoolerEdge(ctx: ThemeRenderContext): string {
-  const { tag, colors, brand, packageName, priceFontSize, nameFontSize } = ctx;
+  const { tag, colors, brand, itemLine, priceFontSize, nameFontSize } = ctx;
 
   const content = `
     <div style="
@@ -627,7 +657,7 @@ function renderCoolerEdge(ctx: ThemeRenderContext): string {
           text-overflow: ellipsis;
           white-space: nowrap;
           flex-grow: 1;
-        ">${escapeHtml(packageName || "")}</div>
+        ">${escapeHtml(itemLine)}</div>
         <div style="
           font-size: ${priceFontSize};
           font-weight: bold;
@@ -649,7 +679,7 @@ function renderCoolerEdge(ctx: ThemeRenderContext): string {
 }
 
 function renderDualBand(ctx: ThemeRenderContext): string {
-  const { tag, colors, brand, packageName, priceFontSize } = ctx;
+  const { tag, colors, brand, itemLine, priceFontSize } = ctx;
 
   const content = `
     <div style="
@@ -694,7 +724,7 @@ function renderDualBand(ctx: ThemeRenderContext): string {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-        ">${escapeHtml(packageName || "")}</div>
+        ">${escapeHtml(itemLine)}</div>
       </div>
       <div style="
         background: ${colors.foreground};
@@ -716,7 +746,7 @@ function renderDualBand(ctx: ThemeRenderContext): string {
 }
 
 function renderPhotoPlate(ctx: ThemeRenderContext): string {
-  const { tag, template, colors, brand, packageName, priceFontSize } = ctx;
+  const { tag, template, colors, brand, itemLine, priceFontSize } = ctx;
   const { size } = template;
 
   const hasImage = !!tag.imageUrl;
@@ -772,7 +802,7 @@ function renderPhotoPlate(ctx: ThemeRenderContext): string {
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
-        ">${escapeHtml(packageName || "")}</div>
+        ">${escapeHtml(itemLine)}</div>
       </div>
       <div style="
         font-size: ${priceFontSize};
