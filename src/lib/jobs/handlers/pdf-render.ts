@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { projects, retails } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
+import { projectItemsOrderBy } from "@/lib/projects/item-order";
 import {
   generatePDF,
   getTemplate,
@@ -55,6 +56,7 @@ async function handlePdfRender(
     where: and(eq(projects.id, projectId), eq(projects.accountId, accountId)),
     with: {
       projectItems: {
+        orderBy: projectItemsOrderBy,
         with: {
           item: {
             with: {

@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { projects, retails } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
+import { projectItemsOrderBy } from "@/lib/projects/item-order";
 import { generatePDF, getTemplate, getTheme, DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID, type ThemeId, type ColorPresetId, getColorPreset } from "@/lib/pdf";
 import { mapProjectItemsToTags } from "@/lib/templates/tag-data";
 
@@ -45,6 +46,7 @@ export async function GET(
       where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),
       with: {
         projectItems: {
+          orderBy: projectItemsOrderBy,
           with: {
             item: {
               with: {

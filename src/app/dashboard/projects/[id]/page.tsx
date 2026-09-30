@@ -1,7 +1,8 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { projects, items, retails, projectItems } from "@/db/schema";
-import { eq, and, inArray, asc } from "drizzle-orm";
+import { projects, items, retails } from "@/db/schema";
+import { eq, and, inArray } from "drizzle-orm";
+import { projectItemsOrderBy } from "@/lib/projects/item-order";
 import { notFound } from "next/navigation";
 import { ProjectPageClient } from "./ProjectPageClient";
 
@@ -17,7 +18,7 @@ export default async function ProjectPage({
     where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),
     with: {
       projectItems: {
-        orderBy: [asc(projectItems.createdAt)],
+        orderBy: projectItemsOrderBy,
         with: {
           item: true,
         },
