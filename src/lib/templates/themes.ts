@@ -326,14 +326,14 @@ export interface ImageFallbackConfig {
 }
 
 export const DEFAULT_IMAGE_FALLBACK: ImageFallbackConfig = {
-  showPlaceholder: true,
+  showPlaceholder: false,
   placeholderText: "No image",
   placeholderBackground: "#f3f4f6",
   placeholderTextColor: "#9ca3af",
 };
 
 export const PHOTO_PLATE_IMAGE_FALLBACK: ImageFallbackConfig = {
-  showPlaceholder: true,
+  showPlaceholder: false,
   placeholderText: "No product image",
   placeholderBackground: "linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%)",
   placeholderTextColor: "#9ca3af",
