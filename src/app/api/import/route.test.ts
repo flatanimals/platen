@@ -281,3 +281,34 @@ Acme,750ml,Bad,BAD-1,abc`;
   });
 });
 
+describe("Shopify file with two barcode columns is refused (#52)", () => {
+  const csv = `URL handle,Title,Vendor,Status,SKU,Barcodes,Barcode,Price
+qa-bc,QA Barcode,QA Goods,active,QA-BC-1,999999999993,012345678905,8.00`;
+  const message = 'File has more than one barcode column ("Barcode", "Barcodes"). Keep one barcode column and upload again.';
+
+  it("preview shows a blocking header error", async () => {
+    const preview = await call(csv, "preview");
+    expect(preview.status).toBe(200);
+    expect(preview.body.canImport).toBe(false);
+    expect(preview.body.summary.headerErrors).toEqual([message]);
+    expect(preview.body.errors).toContainEqual({ row: 0, field: "header", message });
+  });
+
+  it("import returns 422 naming the columns and writes nothing", async () => {
+    const imported = await call(csv, "import");
+    expect(imported.status).toBe(422);
+    expect(imported.body.success).toBe(false);
+    expect(imported.body.error).toBe(`Import rejected: ${message} Nothing was imported.`);
+    expect(imported.body.failedRows).toEqual([]);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(written).toEqual([]);
+  });
+
+  it("a single barcode column still imports", async () => {
+    const single = csv.replace(",Barcodes,Barcode,", ",Barcode,").replace(",999999999993,", ",");
+    const imported = await call(single, "import");
+    expect(imported.status).toBe(200);
+    expect(written.filter((w) => w.table === itemsTable).map((w) => w.values.upc)).toEqual(["012345678905"]);
+  });
+});
+

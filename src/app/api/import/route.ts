@@ -447,6 +447,7 @@ async function handleShopifyImport(
         flagged: summary.flaggedCount,
         flaggedByReason: summary.flaggedByReason,
         errorCount: allErrors.length,
+        headerErrors: parseResult.headerErrors,
         skippedBreakdown: shopifySkipBreakdown(parseResult, { includeInvalid: true }),
       },
       skipped: transformed.skipped,
@@ -497,6 +498,7 @@ async function handleShopifyImport(
  */
 function shopifyValidationErrors(parseResult: ShopifyParseResult): ValidationError[] {
   return [
+    ...parseResult.headerErrors.map((msg) => ({ row: 0, field: "header", message: msg })),
     ...parseResult.parseErrors.map((msg) => ({ row: 0, field: "parse", message: msg })),
     ...parseResult.invalid.map((bad) => ({ row: bad.rowNumber, field: bad.field, message: bad.message })),
   ];
@@ -504,12 +506,19 @@ function shopifyValidationErrors(parseResult: ShopifyParseResult): ValidationErr
 
 function validationFailedResponse(errors: ValidationError[]): NextResponse {
   const failedRows = Array.from(new Set(errors.map((e) => e.row).filter((n) => n > 0))).sort((a, b) => a - b);
+  const headerMessages = errors.filter((e) => e.field === "header").map((e) => e.message);
+  const rowsPart = failedRows.length > 0
+    ? `fix row${failedRows.length === 1 ? "" : "s"} ${failedRows.join(", ")} and try again.`
+    : "";
+  const message = headerMessages.length > 0
+    ? `Import rejected: ${headerMessages.join(" ")}${rowsPart ? ` Also ${rowsPart}` : ""} Nothing was imported.`
+    : rowsPart
+      ? `Import rejected: ${rowsPart} Nothing was imported.`
+      : "Import rejected: the file could not be parsed. Nothing was imported.";
   return NextResponse.json(
     {
       success: false,
-      error: failedRows.length > 0
-        ? `Import rejected: fix row${failedRows.length === 1 ? "" : "s"} ${failedRows.join(", ")} and try again. Nothing was imported.`
-        : "Import rejected: the file could not be parsed. Nothing was imported.",
+      error: message,
       failedRows,
       errors,
     },

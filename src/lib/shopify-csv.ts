@@ -31,7 +31,10 @@ const HEADER_ALIASES: Record<string, string[]> = {
   option3_name: ["option3 name"],
   option3_value: ["option3 value"],
   sku: ["sku", "variant sku"],
-  barcode: ["barcodes", "barcode", "variant barcode"],
+  // "Barcode" is canonical; "Barcodes" (Shopify's current export) and the
+  // legacy "Variant Barcode" are aliases. A file with more than one of them
+  // is refused (#52, Meridian; mapping §2).
+  barcode: ["barcode", "barcodes", "variant barcode"],
   price: ["price", "variant price"],
   compare_at_price: ["compare-at price", "variant compare at price"],
   gift_card: ["gift card"],
@@ -103,6 +106,8 @@ export interface ShopifyParseResult {
   warnings: ShopifyWarning[];
   skipped: SkippedRow[];
   flagged: FlaggedRow[];
+  /** File-level header problems, e.g. two barcode columns (#52). Any entry blocks the import. */
+  headerErrors: string[];
   /** Rows rejected by validation. Any entry blocks the import (#48). */
   invalid: InvalidRow[];
   detectedFormat: "current" | "legacy";
@@ -144,21 +149,30 @@ function normalizeHeader(header: string): string {
   return header.toLowerCase().trim();
 }
 
-function buildHeaderMap(headers: string[]): Map<string, string> {
+/** Fields where a file with more than one alias column is refused (#52). */
+const REFUSE_MULTIPLE_ALIASES = new Set(["barcode"]);
+
+export function buildHeaderMap(headers: string[]): { headerMap: Map<string, string>; headerErrors: string[] } {
   const headerMap = new Map<string, string>();
+  const headerErrors: string[] = [];
   const normalizedHeaders = headers.map(normalizeHeader);
 
   for (const [canonical, aliases] of Object.entries(HEADER_ALIASES)) {
-    for (const alias of aliases) {
-      const idx = normalizedHeaders.indexOf(alias);
-      if (idx !== -1) {
-        headerMap.set(canonical, headers[idx]);
-        break;
-      }
+    const present = aliases
+      .map((alias) => normalizedHeaders.indexOf(alias))
+      .filter((idx) => idx !== -1)
+      .map((idx) => headers[idx]);
+    if (present.length === 0) continue;
+    headerMap.set(canonical, present[0]);
+    if (present.length > 1 && REFUSE_MULTIPLE_ALIASES.has(canonical)) {
+      const columns = present.map((h) => `"${h}"`).join(", ");
+      headerErrors.push(
+        `File has more than one barcode column (${columns}). Keep one barcode column and upload again.`
+      );
     }
   }
 
-  return headerMap;
+  return { headerMap, headerErrors };
 }
 
 function getValue(row: Record<string, string>, headerMap: Map<string, string>, field: string): string {
@@ -358,6 +372,7 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
     skipped: [],
     flagged: [],
     invalid: [],
+    headerErrors: [],
     detectedFormat: detectFormat(csvContent),
   };
 
@@ -378,7 +393,8 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
   }
 
   const headers = parseResult.meta.fields || [];
-  const headerMap = buildHeaderMap(headers);
+  const { headerMap, headerErrors } = buildHeaderMap(headers);
+  result.headerErrors = headerErrors;
 
   const productMap = new Map<string, ParsedShopifyProduct>();
   let currentProduct: ParsedShopifyProduct | null = null;

@@ -12,6 +12,7 @@ import {
   transformShopifyToPlaten,
   parseBarcode,
   computeSummary,
+  buildHeaderMap,
   shopifySkipBreakdown,
   resolvePackageLink,
 } from "./shopify-csv";
@@ -756,5 +757,40 @@ bad,Bad Price,V,Default Title,B-1,abc,active,false,`;
     expect(imported.buckets.map((b) => b.reason)).not.toContain("error");
     expect(imported.total).toBe(8);
     expect(imported.total).toBe(computeSummary(result).skippedCount);
+  });
+});
+
+describe("Barcode / Barcodes headers (#52)", () => {
+  it("uses 'Barcodes' when it is the only barcode column (current export)", () => {
+    const csv = `URL handle,Title,Vendor,SKU,Barcodes,Price,Status
+a,A,V,A-1,012345678905,8.00,active`;
+    const result = parseShopifyCsv(csv);
+    expect(result.items[0].upc).toBe("012345678905");
+    expect(result.headerErrors).toEqual([]);
+  });
+
+  it("uses 'Barcode' when it is the only barcode column", () => {
+    const csv = `URL handle,Title,Vendor,SKU,Barcode,Price,Status
+a,A,V,A-1,012345678905,8.00,active`;
+    const result = parseShopifyCsv(csv);
+    expect(result.items[0].upc).toBe("012345678905");
+    expect(result.headerErrors).toEqual([]);
+  });
+
+  it("refuses a file with both 'Barcode' and 'Barcodes', naming both columns", () => {
+    const csv = `URL handle,Title,Vendor,SKU,Barcodes,Barcode,Price,Status
+a,A,V,A-1,999999999993,012345678905,8.00,active`;
+    const result = parseShopifyCsv(csv);
+    expect(result.headerErrors).toEqual([
+      'File has more than one barcode column ("Barcode", "Barcodes"). Keep one barcode column and upload again.',
+    ]);
+  });
+
+  it("refuses 'Barcode' + 'Variant Barcode' too, matching case-insensitively and naming columns as written", () => {
+    const { headerMap, headerErrors } = buildHeaderMap(["URL handle", "Variant Barcode", "BARCODE", "Price"]);
+    expect(headerMap.get("barcode")).toBe("BARCODE");
+    expect(headerErrors).toEqual([
+      'File has more than one barcode column ("BARCODE", "Variant Barcode"). Keep one barcode column and upload again.',
+    ]);
   });
 });

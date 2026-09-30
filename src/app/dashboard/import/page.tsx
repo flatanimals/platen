@@ -52,6 +52,7 @@ interface ShopifySummary {
     odd_barcode: number;
   };
   errorCount: number;
+  headerErrors?: string[];
   skippedBreakdown?: SkipBreakdown;
 }
 
@@ -434,6 +435,12 @@ export default function ImportPage() {
                 {shopifySummary.flaggedByReason.no_barcode} products have no barcode, {shopifySummary.flaggedByReason.no_sku} have no SKU. Tags still print.
               </div>
             )}
+
+            {(shopifySummary.headerErrors ?? []).map((message) => (
+              <div key={message} className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm mb-4">
+                {message}
+              </div>
+            ))}
 
             {shopifySummary.errorCount > 0 && (
               <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm mb-4">
