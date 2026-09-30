@@ -12,6 +12,7 @@ import {
   transformShopifyToPlaten,
   parseBarcode,
   computeSummary,
+  shopifySkipBreakdown,
   resolvePackageLink,
 } from "./shopify-csv";
 
@@ -714,5 +715,46 @@ tee,,,,,M,TEE-1,,10.00`;
     expect(result.items).toHaveLength(1);
     expect(result.items[0].name).toBe("Tee - S");
     expect(result.skipped.map((s) => [s.rowNumber, s.reason, s.duplicateOfRow])).toEqual([[3, "duplicate_sku", 2]]);
+  });
+});
+
+describe("Shopify skipped breakdown (#53)", () => {
+  const header = "Handle,Title,Vendor,Option1 Value,Variant SKU,Variant Price,Status,Gift Card,Image Src";
+  const csv = `${header}
+ok,OK Product,V,Default Title,OK-1,5.00,active,false,
+draft,Draft,V,Default Title,D-1,5.00,draft,false,
+arch,Archived,V,Default Title,A-1,5.00,archived,false,
+noprice,No Price,V,Default Title,NP-1,,active,false,
+gift,Gift Card,V,Default Title,G-1,25.00,active,true,
+ok,,,,,,,,https://example.com/img.png
+dup,Dup,V,Default Title,OK-1,6.00,active,false,
+,Headless,V,Default Title,H-1,5.00,active,false,
+orphan,,,Blue,O-1,5.00,,false,
+bad,Bad Price,V,Default Title,B-1,abc,active,false,`;
+
+  it("lists every skip reason with row numbers, and the buckets add up to the total", () => {
+    const result = parseShopifyCsv(csv);
+    const preview = shopifySkipBreakdown(result, { includeInvalid: true });
+    expect(preview.buckets.map((b) => [b.reason, b.rows])).toEqual([
+      ["no_price", [5]],
+      ["duplicate_sku", [8]],
+      ["error", [11]],
+      ["draft", [3]],
+      ["archived", [4]],
+      ["gift_card", [6]],
+      ["image_only", [7]],
+      ["no_handle", [9]],
+      ["no_parent", [10]],
+    ]);
+    expect(preview.total).toBe(9);
+    expect(preview.total).toBe(preview.buckets.reduce((s, b) => s + b.count, 0));
+    // Every data row is either imported or in exactly one bucket.
+    expect(result.items.length + preview.total).toBe(10);
+
+    // The import result never counts "error" rows (the import is refused instead).
+    const imported = shopifySkipBreakdown(result);
+    expect(imported.buckets.map((b) => b.reason)).not.toContain("error");
+    expect(imported.total).toBe(8);
+    expect(imported.total).toBe(computeSummary(result).skippedCount);
   });
 });

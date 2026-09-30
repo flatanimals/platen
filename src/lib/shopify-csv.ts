@@ -17,6 +17,7 @@
 
 import Papa from "papaparse";
 import { parsePrice } from "./price";
+import { buildSkipBreakdown, type SkipBreakdown } from "./import-skips";
 
 const HEADER_ALIASES: Record<string, string[]> = {
   handle: ["url handle", "handle"],
@@ -122,7 +123,7 @@ export interface ShopifyWarning {
 
 export interface SkippedRow {
   rowNumber: number;
-  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only" | "duplicate_sku";
+  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only" | "duplicate_sku" | "no_handle" | "no_parent";
   handle: string;
   title?: string;
   /** duplicate_sku only: the SKU and the row of its first occurrence, which wins. */
@@ -411,6 +412,7 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
 
     if (!row.handle) {
       result.warnings.push({ rowNumber, message: "Empty handle - row skipped" });
+      result.skipped.push({ rowNumber, reason: "no_handle", handle: "" });
       continue;
     }
 
@@ -435,6 +437,7 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
           rowNumber,
           message: `No parent product found for handle "${row.handle}" - row skipped`,
         });
+        result.skipped.push({ rowNumber, reason: "no_parent", handle: row.handle });
         continue;
       }
     }
@@ -638,6 +641,8 @@ export interface ShopifyImportSummary {
     gift_card: number;
     image_only: number;
     duplicate_sku: number;
+    no_handle: number;
+    no_parent: number;
   };
   flaggedCount: number;
   flaggedByReason: {
@@ -657,6 +662,8 @@ export function computeSummary(result: ShopifyParseResult): ShopifyImportSummary
     gift_card: 0,
     image_only: 0,
     duplicate_sku: 0,
+    no_handle: 0,
+    no_parent: 0,
   };
   for (const s of result.skipped) {
     skippedByReason[s.reason]++;
@@ -726,4 +733,16 @@ export function transformShopifyToPlaten(parseResult: ShopifyParseResult): Shopi
     flagged: parseResult.flagged,
     detectedFormat: parseResult.detectedFormat,
   };
+}
+
+/**
+ * Skipped-rows breakdown (#53). The preview passes `includeInvalid` so rows
+ * the price parser rejected show as "error"; an import never has any (it is
+ * refused instead), so the result omits them.
+ */
+export function shopifySkipBreakdown(result: ShopifyParseResult, opts: { includeInvalid?: boolean } = {}): SkipBreakdown {
+  return buildSkipBreakdown([
+    ...result.skipped.map((s) => ({ rowNumber: s.rowNumber, reason: s.reason })),
+    ...(opts.includeInvalid ? result.invalid.map((r) => ({ rowNumber: r.rowNumber, reason: "error" as const })) : []),
+  ]);
 }

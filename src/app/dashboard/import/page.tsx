@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
+import { formatSkipBreakdown, type SkipBreakdown } from "@/lib/import-skips";
 
 interface PreviewRow {
   rowNumber: number;
@@ -26,6 +27,7 @@ interface PlatenSummary {
   uniqueItems: number;
   errorCount: number;
   warningCount: number;
+  skippedBreakdown?: SkipBreakdown;
 }
 
 interface ShopifySummary {
@@ -40,6 +42,8 @@ interface ShopifySummary {
     gift_card: number;
     image_only: number;
     duplicate_sku: number;
+    no_handle: number;
+    no_parent: number;
   };
   flagged: number;
   flaggedByReason: {
@@ -48,11 +52,12 @@ interface ShopifySummary {
     odd_barcode: number;
   };
   errorCount: number;
+  skippedBreakdown?: SkipBreakdown;
 }
 
 interface SkippedRow {
   rowNumber: number;
-  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only" | "duplicate_sku";
+  reason: "draft" | "archived" | "no_price" | "gift_card" | "image_only" | "duplicate_sku" | "no_handle" | "no_parent";
   handle: string;
   title?: string;
 }
@@ -72,6 +77,7 @@ interface ImportResult {
   totalRows: number;
   summary?: ShopifySummary;
   importId?: string;
+  skippedBreakdown?: SkipBreakdown;
 }
 
 type ImportState = "idle" | "uploading" | "preview" | "importing" | "complete" | "error";
@@ -253,6 +259,8 @@ export default function ImportPage() {
       gift_card: "gift card",
       image_only: "image only",
       duplicate_sku: "duplicate SKU",
+      no_handle: "no handle",
+      no_parent: "no parent product",
     };
     return labels[reason];
   };
@@ -396,15 +404,12 @@ export default function ImportPage() {
                   </tr>
                   <tr className="bg-gray-50">
                     <td className="px-4 py-3 text-sm text-gray-700">Skipped</td>
-                    <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900">{shopifySummary.skipped}</td>
+                    <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900">
+                      {shopifySummary.skippedBreakdown?.total ?? shopifySummary.skipped}
+                    </td>
                     <td colSpan={2} className="px-4 py-3 text-xs text-gray-500">
-                      {shopifySummary.skipped > 0 && (
-                        <>
-                          (draft {shopifySummary.skippedByReason.draft} · archived {shopifySummary.skippedByReason.archived} · no price {shopifySummary.skippedByReason.no_price}
-                          {shopifySummary.skippedByReason.gift_card > 0 && ` · gift card ${shopifySummary.skippedByReason.gift_card}`}
-                          {shopifySummary.skippedByReason.image_only > 0 && ` · image only ${shopifySummary.skippedByReason.image_only}`}
-                          {shopifySummary.skippedByReason.duplicate_sku > 0 && ` · duplicate SKU ${shopifySummary.skippedByReason.duplicate_sku}`})
-                        </>
+                      {shopifySummary.skippedBreakdown && shopifySummary.skippedBreakdown.total > 0 && (
+                        <>({formatSkipBreakdown(shopifySummary.skippedBreakdown)})</>
                       )}
                     </td>
                   </tr>
@@ -578,6 +583,12 @@ export default function ImportPage() {
               </div>
             </div>
 
+            {platenSummary.skippedBreakdown && platenSummary.skippedBreakdown.total > 0 && (
+              <div className="p-3 bg-gray-50 border border-gray-200 text-gray-700 rounded-lg text-sm mb-4">
+                Skipped {platenSummary.skippedBreakdown.total}: {formatSkipBreakdown(platenSummary.skippedBreakdown)}
+              </div>
+            )}
+
             {!canImport && (
               <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm mb-4">
                 Please fix the errors above before importing.
@@ -740,14 +751,11 @@ export default function ImportPage() {
                   <tr className="bg-gray-50">
                     <td className="px-4 py-3 text-sm text-gray-700">Skipped</td>
                     <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900">
-                      {result.summary.skipped}
+                      {result.summary.skippedBreakdown?.total ?? result.summary.skipped}
                     </td>
                     <td colSpan={2} className="px-4 py-3 text-xs text-gray-500">
-                      {result.summary.skipped > 0 && (
-                        <>
-                          (draft {result.summary.skippedByReason.draft} · archived {result.summary.skippedByReason.archived} · no price {result.summary.skippedByReason.no_price}
-                          {result.summary.skippedByReason.duplicate_sku > 0 && ` · duplicate SKU ${result.summary.skippedByReason.duplicate_sku}`})
-                        </>
+                      {result.summary.skippedBreakdown && result.summary.skippedBreakdown.total > 0 && (
+                        <>({formatSkipBreakdown(result.summary.skippedBreakdown)})</>
                       )}
                     </td>
                   </tr>
@@ -766,6 +774,11 @@ export default function ImportPage() {
           )}
 
           {/* Platen result */}
+          {!result.summary && result.skippedBreakdown && result.skippedBreakdown.total > 0 && (
+            <div className="p-3 bg-gray-50 border border-gray-200 text-gray-700 rounded-lg text-sm mb-4">
+              Skipped {result.skippedBreakdown.total}: {formatSkipBreakdown(result.skippedBreakdown)}
+            </div>
+          )}
           {!result.summary && (
             <div className="grid grid-cols-3 gap-4 mb-6">
               <div className="border border-gray-200 rounded-lg p-4">

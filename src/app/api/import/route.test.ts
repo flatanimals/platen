@@ -212,3 +212,72 @@ Acme,1L,Third,dup-1,12.00`;
   });
 });
 
+describe("skipped breakdown in preview and import result (#53)", () => {
+  const sum = (b: { buckets: { count: number; rows: number[] }[] }) => b.buckets.reduce((n, x) => n + x.rows.length, 0);
+
+  it("Shopify: the breakdown lists each reason with row numbers and adds up in preview and result", async () => {
+    const csv = `URL handle,Title,Vendor,Status,Option1 name,Option1 value,SKU,Barcodes,Price,Gift card
+ok,OK,V,active,Title,Default Title,OK-1,,5.00,false
+noprice,No Price,V,active,Title,Default Title,NP-1,,,false
+dup,Dup,V,active,Title,Default Title,OK-1,,6.00,false
+draft,Draft,V,draft,Title,Default Title,D-1,,5.00,false
+gift,Gift,V,active,Title,Default Title,G-1,,25.00,true`;
+    const preview = await call(csv, "preview");
+    const pb = preview.body.summary.skippedBreakdown;
+    expect(pb.buckets.map((b: { reason: string; rows: number[] }) => [b.reason, b.rows])).toEqual([
+      ["no_price", [3]],
+      ["duplicate_sku", [4]],
+      ["draft", [5]],
+      ["gift_card", [6]],
+    ]);
+    expect(pb.total).toBe(4);
+    expect(sum(pb)).toBe(pb.total);
+
+    const imported = await call(csv, "import");
+    const rb = imported.body.result.summary.skippedBreakdown;
+    expect(rb).toEqual(pb);
+    expect(rb.total).toBe(imported.body.result.summary.skipped);
+  });
+
+  it("Shopify preview counts rejected-price rows as 'error' so the total still adds up", async () => {
+    const csv = `URL handle,Title,Vendor,Status,Option1 name,Option1 value,SKU,Barcodes,Price
+ok,OK,V,active,Title,Default Title,OK-1,,5.00
+bad,Bad,V,active,Title,Default Title,B-1,,abc
+noprice,No Price,V,active,Title,Default Title,NP-1,,`;
+    const preview = await call(csv, "preview");
+    const pb = preview.body.summary.skippedBreakdown;
+    expect(pb.buckets.map((b: { reason: string; rows: number[] }) => [b.reason, b.rows])).toEqual([
+      ["no_price", [4]],
+      ["error", [3]],
+    ]);
+    expect(sum(pb)).toBe(pb.total);
+  });
+
+  it("Platen CSV: duplicate SKU, error and empty rows in preview; duplicates and empty rows in the result", async () => {
+    const withError = `${PLATEN_HEADER}
+Acme,750ml,First,DUP-1,10.00
+Acme,750ml,Second,DUP-1,11.00
+,,,,
+Acme,750ml,Bad,BAD-1,abc`;
+    const preview = await call(withError, "preview");
+    const pb = preview.body.summary.skippedBreakdown;
+    expect(pb.buckets.map((b: { reason: string; rows: number[] }) => [b.reason, b.rows])).toEqual([
+      ["duplicate_sku", [3]],
+      ["error", [5]],
+      ["empty_row", [4]],
+    ]);
+    expect(sum(pb)).toBe(pb.total);
+
+    const clean = withError.split("\n").slice(0, 4).join("\n");
+    const imported = await call(clean, "import");
+    expect(imported.status).toBe(200);
+    const rb = imported.body.result.skippedBreakdown;
+    expect(rb.buckets.map((b: { reason: string; rows: number[] }) => [b.reason, b.rows])).toEqual([
+      ["duplicate_sku", [3]],
+      ["empty_row", [4]],
+    ]);
+    expect(rb.total).toBe(2);
+    expect(sum(rb)).toBe(rb.total);
+  });
+});
+

@@ -16,7 +16,9 @@ import {
   type SkippedRow,
   type FlaggedRow,
   type ShopifyParseResult,
+  shopifySkipBreakdown,
 } from "@/lib/shopify-csv";
+import { buildSkipBreakdown, type SkipBreakdown, type SkipEntry } from "@/lib/import-skips";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -75,6 +77,24 @@ interface ImportResult {
   totalRows: number;
   importId?: string;
   priceChanges: PriceChange[];
+}
+
+/**
+ * Skipped-rows breakdown for the Platen CSV path (#53). Preview includes rows
+ * with errors ("error"); an import never has any (it is refused instead).
+ * Each row counts once: error, then duplicate SKU, then empty row.
+ */
+function platenSkipBreakdown(rows: ParsedRow[], opts: { includeErrors?: boolean } = {}): SkipBreakdown {
+  const entries: SkipEntry[] = [];
+  for (const r of rows) {
+    if (opts.includeErrors && r.errors.length > 0) entries.push({ rowNumber: r.rowNumber, reason: "error" });
+  }
+  for (const r of rows) {
+    if (r.errors.length > 0) continue;
+    if (r.duplicateOfRow !== undefined) entries.push({ rowNumber: r.rowNumber, reason: "duplicate_sku" });
+    else if (!r.hasBrand && !r.hasPackage && !r.hasItem) entries.push({ rowNumber: r.rowNumber, reason: "empty_row" });
+  }
+  return buildSkipBreakdown(entries);
 }
 
 function parseAndValidateRows(csvContent: string): { rows: ParsedRow[]; parseErrors: string[] } {
@@ -291,6 +311,7 @@ export async function POST(request: NextRequest) {
             errorCount: allErrors.length,
             warningCount: rows.filter((r) => r.warnings.length > 0).length,
             duplicateSkuRows: rows.filter((r) => r.duplicateOfRow !== undefined).map((r) => r.rowNumber),
+            skippedBreakdown: platenSkipBreakdown(rows, { includeErrors: true }),
           },
           errors: allErrors,
           canImport: !hasErrors,
@@ -317,6 +338,7 @@ export async function POST(request: NextRequest) {
           result: {
             ...outcome.result,
             skippedDuplicateSkuRows: rows.filter((r) => r.duplicateOfRow !== undefined).map((r) => r.rowNumber),
+            skippedBreakdown: platenSkipBreakdown(rows),
           },
         });
       }
@@ -425,6 +447,7 @@ async function handleShopifyImport(
         flagged: summary.flaggedCount,
         flaggedByReason: summary.flaggedByReason,
         errorCount: allErrors.length,
+        skippedBreakdown: shopifySkipBreakdown(parseResult, { includeInvalid: true }),
       },
       skipped: transformed.skipped,
       flagged: transformed.flagged,
@@ -459,6 +482,7 @@ async function handleShopifyImport(
           skippedByReason: summary.skippedByReason,
           flagged: summary.flaggedCount,
           flaggedByReason: summary.flaggedByReason,
+          skippedBreakdown: shopifySkipBreakdown(parseResult),
         },
       },
     });
