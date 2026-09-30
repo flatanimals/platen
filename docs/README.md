@@ -25,6 +25,13 @@ Single home for Platen product documentation. **Convention:** see [CONVENTIONS.m
   - [UX flows](./brand/03-ux-flows.md)
   - [References](./brand/04-references.md)
 
+### Finance (Platen Finance)
+- [Phase 1 distributor price + infra](./finance/phase1-price-infra.md): $79/tenant lock, comps, lean stack
+- [Unified pricing model](./finance/unified-pricing-model.md): both skins, one engine, two meters
+- [Shopify retailer pricing model](./finance/shopify-retailer-pricing-model.md): per-location draft, Shopify billing, break-even
+- [12-month P&L scenario](./finance/pnl-12mo-scenario.md): low/base/high illustrative ramps
+- [Infra cost at 10 / 100 / 1,000 tenants](./finance/infra-cost-10-100-1000.md): sourced unit prices, sizing assumptions
+
 ### Decisions
 - [Proposal / locked bets](./decisions/proposal.md)
 
