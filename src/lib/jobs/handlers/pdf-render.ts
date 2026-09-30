@@ -12,6 +12,7 @@ import {
   getColorPreset,
 } from "@/lib/pdf";
 import { getStorage, tenantStorageKey } from "@/lib/storage";
+import { mapProjectItemsToTags } from "@/lib/templates/tag-data";
 import { registerHandler } from "../worker";
 import {
   JOB_TYPES,
@@ -98,25 +99,13 @@ async function handlePdfRender(
     });
   }
 
-  const items = project.projectItems.map((pi) => {
-    const effectivePrice = retailPriceMap[pi.itemId] || pi.item.price;
-    const brandName = pi.item.package?.brand?.name;
-    const packageName = pi.item.package?.isDefault ? undefined : pi.item.package?.name;
-    const displayName = brandName
-      ? `${brandName} ${pi.item.name}`
-      : pi.item.name;
-
-    return {
-      name: displayName,
-      sku: pi.item.sku,
-      price: effectivePrice,
-      brand: brandName || undefined,
-      package: packageName || undefined,
-      description: packageName || pi.item.description,
-      quantity: parseInt(pi.quantity, 10),
-      ...(colorPresetId !== "default" && { colors: colorPreset.colors }),
-    };
-  });
+  // Shared mapper: generated SKUs are blanked and default packages hidden,
+  // exactly as in the sync PDF route and the preview.
+  const baseTags = mapProjectItemsToTags(project.projectItems, { retailPriceMap });
+  const items =
+    colorPresetId !== "default"
+      ? baseTags.map((tag) => ({ ...tag, colors: colorPreset.colors }))
+      : baseTags;
 
   const pdfBuffer = await generatePDF(items, project.name, {
     templateId,
