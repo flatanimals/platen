@@ -312,3 +312,39 @@ qa-bc,QA Barcode,QA Goods,active,QA-BC-1,999999999993,012345678905,8.00`;
   });
 });
 
+
+describe("Shopify odd barcodes (#52 part 2)", () => {
+  const header = "URL handle,Title,Vendor,Status,SKU,Barcodes,Price";
+  const csv = `${header}
+qa-apos,QA Apostrophe,QA Goods,active,QA-OB-1,'012345678905,8.00
+qa-dash,QA Dash,QA Goods,active,QA-OB-2,036-000-291452,8.00
+qa-zero,QA Zero,QA Goods,active,QA-OB-3,36000291452,8.00
+qa-odd,QA Odd,QA Goods,active,QA-OB-4,INTERNAL-ONLY-CODE,8.00
+qa-sci,QA Sci,QA Goods,active,QA-OB-5,8.5E+11,8.00
+qa-blank,QA Blank,QA Goods,active,QA-OB-6,,8.00`;
+
+  it("preview counts odd barcodes separately from blank and warns on those rows", async () => {
+    const preview = await call(csv, "preview");
+    expect(preview.status).toBe(200);
+    expect(preview.body.canImport).toBe(true);
+    expect(preview.body.summary.flaggedByReason).toEqual({ no_sku: 0, no_barcode: 1, odd_barcode: 2 });
+    const byRow = new Map(preview.body.preview.map((r: { rowNumber: number; warnings: string[] }) => [r.rowNumber, r.warnings]));
+    expect(byRow.get(5)).toEqual(['Barcode "INTERNAL-ONLY-CODE" is not a UPC/GTIN. Imported without a barcode.']);
+    expect((byRow.get(6) as string[])[0]).toContain("scientific notation");
+    expect(byRow.get(7)).toEqual([]);
+  });
+
+  it("import stores normalized barcodes in items.upc and null for odd ones", async () => {
+    const imported = await call(csv, "import");
+    expect(imported.status).toBe(200);
+    const upcs = written.filter((w) => w.table === itemsTable).map((w) => [w.values.sku, w.values.upc ?? null]);
+    expect(upcs).toEqual([
+      ["QA-OB-1", "012345678905"],
+      ["QA-OB-2", "036000291452"],
+      ["QA-OB-3", "036000291452"],
+      ["QA-OB-4", null],
+      ["QA-OB-5", null],
+      ["QA-OB-6", null],
+    ]);
+  });
+});

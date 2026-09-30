@@ -164,11 +164,103 @@ describe("parseBarcode", () => {
     });
   });
 
-  it("flags odd barcode format with no valid value", () => {
+  it("flags odd barcode format with no valid value, with a message naming it", () => {
     expect(parseBarcode("INTERNAL-ONLY-CODE")).toEqual({
       value: null,
       flagged: true,
+      message: 'Barcode "INTERNAL-ONLY-CODE" is not a UPC/GTIN. Imported without a barcode.',
     });
+  });
+});
+
+describe("parseBarcode normalization (#52)", () => {
+  it("drops a leading apostrophe (spreadsheet text marker)", () => {
+    expect(parseBarcode("'012345678905")).toEqual({ value: "012345678905", flagged: false });
+    expect(parseBarcode("upc:'012345678905")).toEqual({ value: "012345678905", flagged: false });
+    expect(parseBarcode("'upc:012345678905")).toEqual({ value: "012345678905", flagged: false });
+  });
+
+  it("removes spaces between digits", () => {
+    expect(parseBarcode("0 12345 67890 5")).toEqual({ value: "012345678905", flagged: false });
+    expect(parseBarcode("  012345678905  ")).toEqual({ value: "012345678905", flagged: false });
+  });
+
+  it("removes dashes between digits", () => {
+    expect(parseBarcode("012-345-678905")).toEqual({ value: "012345678905", flagged: false });
+    expect(parseBarcode("gtin:0-12345-67890-5")).toEqual({ value: "012345678905", flagged: false });
+  });
+
+  it("keeps leading zeros that are present", () => {
+    expect(parseBarcode("012345678905")).toEqual({ value: "012345678905", flagged: false });
+    expect(parseBarcode("00012345678905")).toEqual({ value: "00012345678905", flagged: false });
+  });
+
+  it("restores a lost leading zero when the padded value is a valid UPC-A", () => {
+    expect(parseBarcode("12345678905")).toEqual({
+      value: "012345678905",
+      flagged: false,
+      note: 'Barcode "12345678905" had lost its leading zero; stored as "012345678905".',
+    });
+  });
+
+  it("leaves an 11-digit value alone when the padded value fails the check digit", () => {
+    expect(parseBarcode("12345678900")).toEqual({ value: "12345678900", flagged: false });
+  });
+
+  it("flags scientific notation instead of storing a truncated number", () => {
+    const parsed = parseBarcode("8.5E+11");
+    expect(parsed.value).toBeNull();
+    expect(parsed.flagged).toBe(true);
+    expect(parsed.message).toContain('"8.5E+11" is in scientific notation');
+    expect(parseBarcode("upc:8.50123E+11").flagged).toBe(true);
+  });
+
+  it("does not flag a blank or whitespace-only cell", () => {
+    expect(parseBarcode("   ")).toEqual({ value: null, flagged: false });
+  });
+
+  it("flags letters mixed with digits", () => {
+    expect(parseBarcode("0123-ABC").flagged).toBe(true);
+  });
+});
+
+describe("odd vs blank barcode flags (#52 part 2)", () => {
+  const header = "URL handle,Title,Vendor,SKU,Barcodes,Price,Status";
+
+  it("counts a non-barcode value as odd_barcode, not no_barcode, and warns on the row", () => {
+    const result = parseShopifyCsv(`${header}
+odd-barcode-test,Odd Barcode Test,Minimal Co,OBT-001,INTERNAL-ONLY-CODE,15.00,active`);
+    expect(result.flagged.map((f) => f.reason)).toEqual(["odd_barcode"]);
+    expect(result.items[0].upc).toBeNull();
+    expect(result.items[0].warnings).toContain('Barcode "INTERNAL-ONLY-CODE" is not a UPC/GTIN. Imported without a barcode.');
+    expect(computeSummary(result).flaggedByReason).toEqual({ no_sku: 0, no_barcode: 0, odd_barcode: 1 });
+  });
+
+  it("still counts a blank barcode as no_barcode", () => {
+    const result = parseShopifyCsv(`${header}
+a,A,V,A-1,,15.00,active`);
+    expect(result.flagged.map((f) => f.reason)).toEqual(["no_barcode"]);
+    expect(result.items[0].warnings).toEqual([]);
+  });
+
+  it("stores normalized values in upc without flagging them", () => {
+    const result = parseShopifyCsv(`${header}
+a,A,V,A-1,'012345678905,15.00,active
+b,B,V,B-1,0 12345 67890 5,15.00,active
+c,C,V,C-1,012-345-678905,15.00,active
+d,D,V,D-1,12345678905,15.00,active
+e,E,V,E-1,8.5E+11,15.00,active`);
+    expect(result.items.map((i) => i.upc)).toEqual(["012345678905", "012345678905", "012345678905", "012345678905", null]);
+    expect(result.flagged.map((f) => [f.rowNumber, f.reason])).toEqual([[6, "odd_barcode"]]);
+    expect(result.items[3].warnings).toContain('Barcode "12345678905" had lost its leading zero; stored as "012345678905".');
+    expect(result.items[4].warnings[0]).toContain("scientific notation");
+  });
+
+  it("flags the fixture's odd-barcode-test row as odd", () => {
+    const csv = fs.readFileSync(path.join(process.cwd(), "src/fixtures/shopify-export-current.csv"), "utf-8");
+    const result = parseShopifyCsv(csv);
+    const row = result.flagged.find((f) => f.handle === "odd-barcode-test");
+    expect(row?.reason).toBe("odd_barcode");
   });
 });
 

@@ -302,13 +302,56 @@ function parseStatus(status: string | undefined): "active" | "draft" | "archived
   return "active";
 }
 
+export interface ParsedBarcode {
+  /** Normalized digits to store in items.upc, or null. */
+  value: string | null;
+  /** True when the cell had content but nothing usable as a barcode (#52). */
+  flagged: boolean;
+  /** Why a flagged value was not used, for the preview. */
+  message?: string;
+  /** Set when the stored value was repaired, e.g. a restored leading zero. */
+  note?: string;
+}
+
+const SCIENTIFIC_NOTATION = /^[+-]?\d+(\.\d+)?e[+-]?\d+$/i;
+
+/** GS1 check digit (UPC-A, EAN-13, GTIN-14 all use the same rule). */
+function hasValidGs1CheckDigit(digits: string): boolean {
+  let sum = 0;
+  for (let i = digits.length - 2, weight = 3; i >= 0; i--, weight = weight === 3 ? 1 : 3) {
+    sum += Number(digits[i]) * weight;
+  }
+  return (10 - (sum % 10)) % 10 === Number(digits[digits.length - 1]);
+}
+
+/**
+ * Cleans one barcode value the way spreadsheets mangle them (#52):
+ * a leading apostrophe (Excel's "keep as text" marker) is dropped, and
+ * spaces or dashes between digits are removed ("0 12345 67890 5",
+ * "012-345-678905"). Leading zeros are kept because values stay strings.
+ * Returns null when the result is not all digits.
+ */
+function normalizeBarcodeDigits(raw: string): string | null {
+  const value = raw.trim().replace(/^'+/, "").trim();
+  if (/^\d[\d -]*\d$|^\d$/.test(value)) {
+    return value.replace(/[ -]/g, "");
+  }
+  return null;
+}
+
 /**
  * Parses the Barcodes field which can contain multiple typed barcodes.
  * Format: "upc:123456789012;gtin:456;internal" or just "123456789012"
  * Returns the first UPC, then first GTIN, then first all-digit value.
+ *
+ * Values are normalized first (see normalizeBarcodeDigits). An 11-digit
+ * value whose zero-padded form is a valid UPC-A is a UPC that lost its
+ * leading zero in a spreadsheet; the zero is restored and noted. A value
+ * in scientific notation (8.5E+11) has already lost digits and is flagged,
+ * never stored. Anything else with no usable value is flagged as odd.
  */
-export function parseBarcode(barcodeField: string): { value: string | null; flagged: boolean } {
-  if (!barcodeField) {
+export function parseBarcode(barcodeField: string): ParsedBarcode {
+  if (!barcodeField || !barcodeField.trim()) {
     return { value: null, flagged: false };
   }
 
@@ -317,29 +360,50 @@ export function parseBarcode(barcodeField: string): { value: string | null; flag
   let upcValue: string | null = null;
   let gtinValue: string | null = null;
   let untypedDigitValue: string | null = null;
+  let scientific: string | null = null;
 
   for (const part of parts) {
     const unescaped = part.replace(/\\;/g, ";").replace(/\\:/g, ":");
+    const lower = unescaped.replace(/^'+/, "").toLowerCase();
 
-    if (unescaped.toLowerCase().startsWith("upc:")) {
+    if (lower.startsWith("upc:")) {
       if (!upcValue) {
-        upcValue = unescaped.slice(4).trim();
+        const raw = unescaped.replace(/^'+/, "").slice(4).trim();
+        upcValue = normalizeBarcodeDigits(raw) ?? (SCIENTIFIC_NOTATION.test(raw) ? null : raw || null);
+        if (!upcValue && SCIENTIFIC_NOTATION.test(raw)) scientific ??= raw;
       }
-    } else if (unescaped.toLowerCase().startsWith("gtin:")) {
+    } else if (lower.startsWith("gtin:")) {
       if (!gtinValue) {
-        gtinValue = unescaped.slice(5).trim();
+        const raw = unescaped.replace(/^'+/, "").slice(5).trim();
+        gtinValue = normalizeBarcodeDigits(raw) ?? (SCIENTIFIC_NOTATION.test(raw) ? null : raw || null);
+        if (!gtinValue && SCIENTIFIC_NOTATION.test(raw)) scientific ??= raw;
       }
-    } else if (/^\d+$/.test(unescaped)) {
-      if (!untypedDigitValue) {
-        untypedDigitValue = unescaped;
+    } else {
+      const digits = normalizeBarcodeDigits(unescaped);
+      if (digits) {
+        untypedDigitValue ??= digits;
+      } else if (SCIENTIFIC_NOTATION.test(unescaped.replace(/^'+/, ""))) {
+        scientific ??= unescaped.replace(/^'+/, "");
       }
     }
   }
 
-  const value = upcValue || gtinValue || untypedDigitValue;
-  const flagged = !value && barcodeField.length > 0;
+  let value = upcValue || gtinValue || untypedDigitValue;
+  if (!value) {
+    const message = scientific
+      ? `Barcode "${scientific}" is in scientific notation, so its digits were lost in a spreadsheet. Imported without a barcode; re-export with the barcode column formatted as text.`
+      : `Barcode "${barcodeField.trim()}" is not a UPC/GTIN. Imported without a barcode.`;
+    return { value: null, flagged: true, message };
+  }
 
-  return { value, flagged };
+  if (/^\d{11}$/.test(value) && hasValidGs1CheckDigit(`0${value}`)) {
+    const restored = `0${value}`;
+    const note = `Barcode "${value}" had lost its leading zero; stored as "${restored}".`;
+    value = restored;
+    return { value, flagged: false, note };
+  }
+
+  return { value, flagged: false };
 }
 
 /**
@@ -536,7 +600,10 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
 
     const optionValues = [row.option1_value, row.option2_value, row.option3_value];
 
-    const { value: parsedBarcode, flagged: barcodeFlag } = parseBarcode(row.barcode);
+    const barcode = parseBarcode(row.barcode);
+    const { value: parsedBarcode, flagged: barcodeFlag } = barcode;
+    if (barcode.message) variantWarnings.push(barcode.message);
+    if (barcode.note) variantWarnings.push(barcode.note);
 
     let sku = row.sku;
     let skuGenerated = false;
@@ -582,17 +649,19 @@ export function parseShopifyCsv(csvContent: string): ShopifyParseResult {
       });
     }
 
-    if (!parsedBarcode) {
-      result.flagged.push({
-        rowNumber,
-        reason: "no_barcode",
-        handle: row.handle,
-        sku,
-      });
-    } else if (barcodeFlag) {
+    // Odd before blank (#52): a cell with content that isn't a barcode is
+    // "odd", not "no barcode".
+    if (barcodeFlag) {
       result.flagged.push({
         rowNumber,
         reason: "odd_barcode",
+        handle: row.handle,
+        sku,
+      });
+    } else if (!parsedBarcode) {
+      result.flagged.push({
+        rowNumber,
+        reason: "no_barcode",
         handle: row.handle,
         sku,
       });

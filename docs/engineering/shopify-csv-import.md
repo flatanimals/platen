@@ -75,9 +75,14 @@ The `Barcodes` field supports multiple formats:
 | `upc:123456789012` | `123456789012` |
 | `upc:123;gtin:456;internal` | `123` (upc preferred) |
 | `gtin:456789012345` | `456789012345` |
-| `INTERNAL-ONLY` | (flagged as odd barcode) |
+| `INTERNAL-ONLY` | none; flagged as odd barcode, with a row warning |
+| `'012345678905` | `012345678905` (leading apostrophe dropped) |
+| `0 12345 67890 5`, `012-345-678905` | `012345678905` (spaces/dashes removed) |
+| `12345678905` | `012345678905` if the padded value is a valid UPC-A (lost leading zero restored, row warning) |
+| `8.5E+11` | none; flagged as odd barcode (digits already lost), row warning says to re-export as text |
 
-Priority: `upc:` > `gtin:` > digit-only values.
+Priority: `upc:` > `gtin:` > digit-only values. Leading zeros that are present are always kept.
+A blank cell counts as "no barcode"; a non-blank cell with no usable value counts as "odd barcode" (#52).
 
 #### External ID
 Each variant gets a stable external_id for tracking:

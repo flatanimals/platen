@@ -432,7 +432,10 @@ export default function ImportPage() {
 
             {shopifySummary.flagged > 0 && (
               <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-sm mb-4">
-                {shopifySummary.flaggedByReason.no_barcode} products have no barcode, {shopifySummary.flaggedByReason.no_sku} have no SKU. Tags still print.
+                {shopifySummary.flaggedByReason.no_barcode} products have no barcode, {shopifySummary.flaggedByReason.no_sku} have no SKU.
+                {shopifySummary.flaggedByReason.odd_barcode > 0 &&
+                  ` ${shopifySummary.flaggedByReason.odd_barcode} have a barcode that isn't a UPC/GTIN and will import without one (see row warnings).`}{" "}
+                Tags still print.
               </div>
             )}
 
@@ -772,7 +775,8 @@ export default function ImportPage() {
                       {result.summary.flagged}
                     </td>
                     <td colSpan={2} className="px-4 py-3 text-xs text-gray-500">
-                      (no SKU {result.summary.flaggedByReason.no_sku} · no barcode {result.summary.flaggedByReason.no_barcode})
+                      (no SKU {result.summary.flaggedByReason.no_sku} · no barcode {result.summary.flaggedByReason.no_barcode}
+                      {(result.summary.flaggedByReason.odd_barcode ?? 0) > 0 && ` · odd barcode ${result.summary.flaggedByReason.odd_barcode}`})
                     </td>
                   </tr>
                 </tbody>
