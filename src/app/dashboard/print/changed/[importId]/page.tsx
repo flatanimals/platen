@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChangedPricesReview } from "./ChangedPricesReview";
 import { mapProjectItemToTagData } from "@/lib/templates/tag-data";
+import { pricesChangedText } from "@/lib/import-result";
 
 export default async function PrintChangedPage({
   params,
@@ -63,12 +64,16 @@ export default async function PrintChangedPage({
         itemUpc: pc.item.upc,
         brandName: tagData.brand || null,
         packageName: tagData.package || null,
-        oldPrice: pc.oldPrice,
+        oldPrice: pc.oldPrice ?? "",
+        isNew: pc.isNew,
         newPrice: pc.newPrice,
-        direction: (parseFloat(pc.newPrice) > parseFloat(pc.oldPrice) ? "up" : "down") as "up" | "down",
+        direction: (pc.isNew ? "new" : parseFloat(pc.newPrice) > parseFloat(pc.oldPrice ?? "0") ? "up" : "down") as "up" | "down" | "new",
         hasNoPrice: !pc.newPrice || parseFloat(pc.newPrice) === 0,
       };
     });
+
+  const newCount = priceChanges.filter((pc) => pc.isNew).length;
+  const changedCount = priceChanges.length - newCount;
 
   const lastProject = await db.query.projects.findFirst({
     where: eq(projects.accountId, accountId),
@@ -100,7 +105,8 @@ export default async function PrintChangedPage({
             <span>Changed Prices</span>
           </div>
           <h1 className="text-2xl font-bold text-gray-900">
-            {priceChanges.length} prices changed
+            {pricesChangedText(changedCount)}
+            {newCount > 0 && <> · {newCount} new</>}
             {baselineDate && (
               <span className="text-gray-500 font-normal text-lg ml-2">
                 since {baselineDate}
@@ -118,7 +124,7 @@ export default async function PrintChangedPage({
 
       {priceChanges.length === 0 ? (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
-          <p className="text-gray-500 mb-4">No price changes found in this import.</p>
+          <p className="text-gray-500 mb-4">No price changes or new products in this import.</p>
           <Link href="/dashboard/import" className="text-blue-600 hover:underline">
             Import another file
           </Link>

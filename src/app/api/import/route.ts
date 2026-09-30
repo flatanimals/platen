@@ -627,6 +627,7 @@ async function performShopifyImport(
   };
 
   const priceChanges: PriceChange[] = [];
+  const newItems: { itemId: string; price: string }[] = [];
 
   const brandCache = new Map<string, string>();
   const packageCache = new Map<string, string>();
@@ -767,6 +768,7 @@ async function performShopifyImport(
           })
           .returning();
         itemCache.set(skuLower, { id: newItem.id, price: raw.item_price.trim() });
+        newItems.push({ itemId: newItem.id, price: raw.item_price.trim() });
         result.items.created++;
       }
     }
@@ -775,7 +777,8 @@ async function performShopifyImport(
   progress.rowNumber = 0;
   result.priceChanges = priceChanges;
 
-  if (priceChanges.length > 0) {
+  // An import with new items is recorded too, so Print changed can offer them (#55).
+  if (priceChanges.length > 0 || newItems.length > 0) {
     const [importRecord] = await tx
       .insert(imports)
       .values({
@@ -790,14 +793,21 @@ async function performShopifyImport(
 
     result.importId = importRecord.id;
 
-    await tx.insert(importPriceChanges).values(
-      priceChanges.map((pc) => ({
+    await tx.insert(importPriceChanges).values([
+      ...priceChanges.map((pc) => ({
         importId: importRecord.id,
         itemId: pc.itemId,
         oldPrice: pc.oldPrice,
         newPrice: pc.newPrice,
-      }))
-    );
+      })),
+      ...newItems.map((n) => ({
+        importId: importRecord.id,
+        itemId: n.itemId,
+        oldPrice: null,
+        newPrice: n.price || "0",
+        isNew: true,
+      })),
+    ]);
   }
 
   return result;
@@ -820,6 +830,7 @@ async function performImport(
   };
 
   const priceChanges: PriceChange[] = [];
+  const newItems: { itemId: string; price: string }[] = [];
   const validRows = rows.filter((r) => r.errors.length === 0 && r.duplicateOfRow === undefined);
 
   const brandCache = new Map<string, string>();
@@ -976,6 +987,7 @@ async function performImport(
           })
           .returning();
         itemCache.set(skuLower, { id: newItem.id, price: raw.item_price.trim() });
+        newItems.push({ itemId: newItem.id, price: raw.item_price.trim() });
         result.items.created++;
       }
     }
@@ -984,7 +996,8 @@ async function performImport(
   progress.rowNumber = 0;
   result.priceChanges = priceChanges;
 
-  if (priceChanges.length > 0) {
+  // An import with new items is recorded too, so Print changed can offer them (#55).
+  if (priceChanges.length > 0 || newItems.length > 0) {
     const [importRecord] = await tx
       .insert(imports)
       .values({
@@ -999,14 +1012,21 @@ async function performImport(
 
     result.importId = importRecord.id;
 
-    await tx.insert(importPriceChanges).values(
-      priceChanges.map((pc) => ({
+    await tx.insert(importPriceChanges).values([
+      ...priceChanges.map((pc) => ({
         importId: importRecord.id,
         itemId: pc.itemId,
         oldPrice: pc.oldPrice,
         newPrice: pc.newPrice,
-      }))
-    );
+      })),
+      ...newItems.map((n) => ({
+        importId: importRecord.id,
+        itemId: n.itemId,
+        oldPrice: null,
+        newPrice: n.price || "0",
+        isNew: true,
+      })),
+    ]);
   }
 
   return result;

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { printTheseLabel } from "@/lib/import-result";
 import { useTerms } from "@/components/TermsProvider";
 
 interface PriceChange {
@@ -14,8 +15,9 @@ interface PriceChange {
   brandName: string | null;
   packageName: string | null;
   oldPrice: string;
+  isNew: boolean;
   newPrice: string;
-  direction: "up" | "down";
+  direction: "up" | "down" | "new";
   hasNoPrice: boolean;
 }
 
@@ -45,11 +47,25 @@ export function ChangedPricesReview({
         .map((pc) => pc.itemId)
     )
   );
+  const [includeNew, setIncludeNew] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selectableItems = priceChanges.filter((pc) => !pc.hasNoPrice);
+  const hasNew = priceChanges.some((pc) => pc.isNew);
+  const selectableItems = priceChanges.filter((pc) => !pc.hasNoPrice && (includeNew || !pc.isNew));
+
+  const toggleIncludeNew = () => {
+    const next = !includeNew;
+    setIncludeNew(next);
+    const newSelected = new Set(selectedItems);
+    for (const pc of priceChanges) {
+      if (!pc.isNew || pc.hasNoPrice) continue;
+      if (next) newSelected.add(pc.itemId);
+      else newSelected.delete(pc.itemId);
+    }
+    setSelectedItems(newSelected);
+  };
   const allSelected = selectableItems.every((pc) => selectedItems.has(pc.itemId));
   const noneSelected = selectableItems.every((pc) => !selectedItems.has(pc.itemId));
 
@@ -124,6 +140,17 @@ export function ChangedPricesReview({
                 className="w-16 px-2 py-1 border border-gray-300 rounded text-center"
               />
             </label>
+            {hasNew && (
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={includeNew}
+                  onChange={toggleIncludeNew}
+                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                Include new products
+              </label>
+            )}
             {stores.length > 0 && (
               <label className="flex items-center gap-2 text-sm text-gray-700">
                 {t.account}:
@@ -148,7 +175,7 @@ export function ChangedPricesReview({
             disabled={selectedItems.size === 0 || loading}
             className="px-6 py-2 bg-orange-600 text-white rounded-lg font-medium hover:bg-orange-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? "Creating..." : `Print these ${selectedItems.size}`}
+            {loading ? "Creating..." : printTheseLabel(selectedItems.size)}
           </button>
         </div>
 
@@ -188,7 +215,7 @@ export function ChangedPricesReview({
               {priceChanges.map((pc) => (
                 <tr
                   key={pc.id}
-                  className={pc.hasNoPrice ? "bg-amber-50" : ""}
+                  className={pc.hasNoPrice ? "bg-amber-50" : pc.isNew && !includeNew ? "opacity-50" : ""}
                 >
                   <td className="px-4 py-3">
                     {pc.hasNoPrice ? (
@@ -213,6 +240,7 @@ export function ChangedPricesReview({
                     ) : (
                       <input
                         type="checkbox"
+                        disabled={pc.isNew && !includeNew}
                         checked={selectedItems.has(pc.itemId)}
                         onChange={() => toggleItem(pc.itemId)}
                         className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
@@ -228,6 +256,11 @@ export function ChangedPricesReview({
                       {pc.packageName && (
                         <span className="text-gray-500 ml-1">· {pc.packageName}</span>
                       )}
+                      {pc.isNew && (
+                        <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-blue-100 text-blue-700">
+                          new
+                        </span>
+                      )}
                     </div>
                     {pc.itemSku && (
                       <div className="text-xs font-mono text-gray-500 mt-0.5">
@@ -242,10 +275,12 @@ export function ChangedPricesReview({
                   </td>
                   <td className="px-4 py-3">
                     <div className="text-sm">
-                      <span className="text-gray-500">
-                        {formatPrice(pc.oldPrice)}
-                      </span>
-                      <span className="mx-2 text-gray-400">→</span>
+                      {!pc.isNew && (
+                        <>
+                          <span className="text-gray-500">{formatPrice(pc.oldPrice)}</span>
+                          <span className="mx-2 text-gray-400">→</span>
+                        </>
+                      )}
                       <span className="font-medium text-gray-900">
                         {pc.hasNoPrice ? (
                           <span className="text-amber-600">no price</span>
@@ -256,7 +291,10 @@ export function ChangedPricesReview({
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    {!pc.hasNoPrice && (
+                    {!pc.hasNoPrice && pc.isNew && (
+                      <span className="text-sm text-blue-700">new</span>
+                    )}
+                    {!pc.hasNoPrice && !pc.isNew && (
                       <span
                         className={`inline-flex items-center gap-1 text-sm ${
                           pc.direction === "up" ? "text-gray-900" : "text-gray-900"

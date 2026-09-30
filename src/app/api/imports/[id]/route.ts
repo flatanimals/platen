@@ -59,7 +59,8 @@ export async function GET(
           itemUpc: pc.item.upc,
           oldPrice: pc.oldPrice,
           newPrice: pc.newPrice,
-          direction: parseFloat(pc.newPrice) > parseFloat(pc.oldPrice) ? "up" : "down",
+          isNew: pc.isNew,
+          direction: pc.isNew ? "new" : parseFloat(pc.newPrice) > parseFloat(pc.oldPrice ?? "0") ? "up" : "down",
           createdAt: pc.createdAt,
         };
       });

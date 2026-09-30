@@ -10,6 +10,7 @@ export type Skin = "distributor" | "retailer";
 export interface Terms {
   accounts: string;
   account: string;
+  noAccountLinked: string;
   accountLower: string;
   addAccount: string;
   accountName: string;
@@ -42,6 +43,7 @@ export interface Terms {
 const DISTRIBUTOR: Terms = {
   accounts: "Accounts",
   account: "Account",
+  noAccountLinked: "no account linked",
   accountLower: "account",
   addAccount: "Add Account",
   accountName: "Account Name",
@@ -72,6 +74,7 @@ const DISTRIBUTOR: Terms = {
 const RETAILER: Terms = {
   accounts: "Stores",
   account: "Store",
+  noAccountLinked: "no store linked",
   accountLower: "store",
   addAccount: "Add Store",
   accountName: "Store Name",

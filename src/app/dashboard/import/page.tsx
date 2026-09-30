@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { formatSkipBreakdown, type SkipBreakdown } from "@/lib/import-skips";
+import { changedLine } from "@/lib/import-result";
 
 interface PreviewRow {
   rowNumber: number;
@@ -741,10 +742,10 @@ export default function ImportPage() {
                     </td>
                     <td></td>
                   </tr>
-                  {(result.items.pricesChanged ?? 0) > 0 && (
+                  {((result.items.pricesChanged ?? 0) > 0 || !!result.importId) && (
                     <tr className="bg-blue-50">
                       <td className="px-4 py-3 text-sm font-medium text-blue-900" colSpan={result.importId ? 2 : 4}>
-                        {result.items.pricesChanged} prices changed
+                        {changedLine(result.items)}
                       </td>
                       {result.importId && (
                         <td colSpan={2} className="px-4 py-3 text-right">
@@ -752,7 +753,7 @@ export default function ImportPage() {
                             href={`/dashboard/print/changed/${result.importId}`}
                             className="inline-flex items-center px-3 py-1.5 bg-orange-600 text-white text-sm font-medium rounded-lg hover:bg-orange-700 transition-colors"
                           >
-                            Print {result.items.pricesChanged} changed →
+                            Review and print →
                           </Link>
                         </td>
                       )}
@@ -829,18 +830,15 @@ export default function ImportPage() {
                     <span className="text-gray-600">Updated:</span>
                     <span className="font-medium text-blue-600">{result.items.updated}</span>
                   </div>
-                  {(result.items.pricesChanged ?? 0) > 0 && (
+                  {((result.items.pricesChanged ?? 0) > 0 || !!result.importId) && (
                     <div className="pt-1 border-t border-gray-200 mt-1">
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Prices changed:</span>
-                        <span className="font-medium text-blue-600">{result.items.pricesChanged}</span>
-                      </div>
+                      <div className="text-sm font-medium text-blue-600">{changedLine(result.items)}</div>
                       {result.importId && (
                         <Link
                           href={`/dashboard/print/changed/${result.importId}`}
                           className="inline-flex items-center mt-2 px-3 py-1.5 bg-orange-600 text-white text-xs font-medium rounded hover:bg-orange-700 transition-colors"
                         >
-                          Print {result.items.pricesChanged} changed →
+                          Review and print →
                         </Link>
                       )}
                     </div>

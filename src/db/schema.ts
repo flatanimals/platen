@@ -261,8 +261,9 @@ export const importPriceChanges = pgTable("import_price_changes", {
   itemId: uuid("item_id")
     .notNull()
     .references(() => items.id, { onDelete: "cascade" }),
-  oldPrice: decimal("old_price", { precision: 10, scale: 2 }).notNull(),
+  oldPrice: decimal("old_price", { precision: 10, scale: 2 }),
   newPrice: decimal("new_price", { precision: 10, scale: 2 }).notNull(),
+  isNew: boolean("is_new").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   importIdIdx: index("import_price_changes_import_id_idx").on(table.importId),

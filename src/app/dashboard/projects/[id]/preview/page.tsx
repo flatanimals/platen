@@ -125,7 +125,7 @@ export default async function ProjectPreviewPage({
           ) : (
             <div className="mt-2 p-2 bg-gray-50 border border-gray-200 rounded-lg inline-flex items-center gap-2">
               <span className="text-sm text-gray-600">
-                Using <span className="font-medium">catalog prices</span> (no account linked)
+                Using <span className="font-medium">catalog prices</span> ({t.noAccountLinked})
               </span>
             </div>
           )}

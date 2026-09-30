@@ -122,4 +122,30 @@ qa-good-third,QA Good Third,QA Goods,active,Title,Default Title,QA-GT-3,,9.00`;
     expect(res.body.failedRows).toEqual([3]);
     expect(await counts()).toEqual({ brands: 0, packages: 0, items: 0 });
   });
+  it("records new items with the import so Print changed can offer them (#55)", async () => {
+    const first = await importCsv(csv);
+    expect(first.status).toBe(200);
+    expect(first.body.result.importId).toBeTruthy();
+    const rows = await db
+      .select()
+      .from(schema.importPriceChanges)
+      .where(eq(schema.importPriceChanges.importId, first.body.result.importId));
+    expect(rows).toHaveLength(3);
+    expect(rows.every((r) => r.isNew && r.oldPrice === null)).toBe(true);
+    expect(rows.map((r) => r.newPrice).sort()).toEqual(["7.00", "8.00", "9.00"]);
+
+    const second = await importCsv(
+      csv.replace("QA-GF-1,,7.00", "QA-GF-1,,7.50") +
+        "\nqa-new-fourth,QA New Fourth,QA Goods,active,Title,Default Title,QA-NF-4,,4.00"
+    );
+    expect(second.status).toBe(200);
+    const rows2 = await db
+      .select()
+      .from(schema.importPriceChanges)
+      .where(eq(schema.importPriceChanges.importId, second.body.result.importId));
+    const changed = rows2.filter((r) => !r.isNew);
+    const fresh = rows2.filter((r) => r.isNew);
+    expect(changed.map((r) => [r.oldPrice, r.newPrice])).toEqual([["7.00", "7.50"]]);
+    expect(fresh.map((r) => r.newPrice)).toEqual(["4.00"]);
+  });
 });
