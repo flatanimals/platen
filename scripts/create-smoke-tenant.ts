@@ -17,8 +17,9 @@ import postgres from "postgres";
 import { and, eq } from "drizzle-orm";
 import { hash } from "bcryptjs";
 import * as schema from "../src/db/schema";
+import { SMOKE_TENANT_NAME } from "../src/lib/tenant-onboarding";
 
-export const SMOKE_TENANT_NAME = "Platen Smoke Test (automated, do not use)";
+export { SMOKE_TENANT_NAME };
 const SMOKE_SKU = "SMOKE-001";
 
 function need(name: string): string {

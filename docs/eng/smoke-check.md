@@ -34,6 +34,7 @@ The smoke check signs in only as a dedicated smoke-test tenant, **never a demo s
 
 - `SMOKE_USER_EMAIL` / `SMOKE_USER_PASSWORD` must belong to the smoke tenant's user. The script refuses `@demo.platen.app` logins. Before it writes anything it also refuses an account that has any project not named `smoke-check…`, so a real tenant's credentials can't be used by mistake.
 - Create the tenant with `npm run smoke:tenant` (needs `DATABASE_URL` plus the same two env vars). It is idempotent: it creates the account **"Platen Smoke Test (automated, do not use)"**, its owner user and one item (SKU `SMOKE-001`) if they're missing, and on every run re-hashes the password. To rotate the secret, update it and rerun. It refuses an email that already belongs to another tenant, and demo logins.
+- Real tenants are created with `npm run tenant:create` ([tenant-onboarding.md](tenant-onboarding.md)), which refuses the smoke tenant's reserved name.
 - **Production never runs the demo seed.** `npm run db:seed` deletes every table's data and creates the five demo tenants. It is for dev and CI databases only.
 
 ### What a run leaves behind
