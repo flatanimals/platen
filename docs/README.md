@@ -25,6 +25,21 @@ Single home for Platen product documentation. **Convention:** see [CONVENTIONS.m
   - [UX flows](./brand/03-ux-flows.md)
   - [References](./brand/04-references.md)
 
+### Marketing (Platen Marketing)
+- [Phase 1 distributor positioning](./marketing/positioning-phase1.md): one-liner, bullets, copy rules
+- [Shopify retailer voice + waitlist draft](./marketing/shopify-retailer-voice.md): doors, not system of record
+- [Shopify landing page draft](./marketing/shopify-landing-page-draft.md): waitlist page, no prices, no unshipped features (burn pass: multi-door + reprint what changed)
+- [Shopify 2-week content plan](./marketing/shopify-content-plan-2wk.md): organic only, nothing publishes without greenlight
+- [Distributor landing page draft](./marketing/distributor-landing-page-draft.md): design-partner "talk to us" page, no price
+- [SEO keyword map](./marketing/seo-keyword-map.md): clusters for both skins from Google + App Store autocomplete; volume unknown, ranked by intent
+- [30-day content calendar](./marketing/content-calendar-30day.md): Oct 1–30 organic plan, both skins, Fletch greenlight per item
+- Blog drafts (not published):
+  - [Print shelf price tags from Shopify](./marketing/blog/print-shelf-price-tags-from-shopify.md): retailer how-to
+  - [Price-change checklist for multi-door stores](./marketing/blog/price-change-checklist-multi-door-stores.md): retailer checklist
+  - [Cooler and shelf tag layouts for label stock](./marketing/blog/cooler-and-shelf-tag-layouts-for-label-stock.md): retailer layouts
+  - [Account print runs from a price book](./marketing/blog/account-print-runs-from-a-price-book.md): distributor how-to
+  - [New pricing on retail doors before the reset](./marketing/blog/new-pricing-on-retail-doors-before-the-reset.md): distributor reset timeline
+
 ### Finance (Platen Finance)
 - [Phase 1 distributor price + infra](./finance/phase1-price-infra.md): $79/tenant lock, comps, lean stack
 - [Unified pricing model](./finance/unified-pricing-model.md): both skins, one engine, two meters
