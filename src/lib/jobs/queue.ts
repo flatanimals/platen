@@ -1,4 +1,4 @@
-import { eq, and, lte, sql, asc } from "drizzle-orm";
+import { eq, and, lte, sql, asc, isNull, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { jobs, type JobRecord } from "./schema";
 import type {
@@ -69,7 +69,7 @@ export async function claim(types?: string[]): Promise<Job | null> {
 
   const whereCondition =
     types && types.length > 0
-      ? and(...baseConditions, sql`${jobs.type} = ANY(${types})`)
+      ? and(...baseConditions, inArray(jobs.type, types))
       : and(...baseConditions);
 
   const [record] = await db
@@ -100,11 +100,44 @@ export async function claim(types?: string[]): Promise<Job | null> {
   return record ? recordToJob(record) : null;
 }
 
+/**
+ * Identifies one claim of a job: its id plus the `startedAt` that claim() set.
+ * release() clears startedAt and a later claim() sets a new one, so a worker
+ * still holding an old claim can no longer finish the job. A bare id only
+ * guards on status = 'running'.
+ */
+export type JobClaim = string | Pick<Job, "id" | "startedAt">;
+
+function claimCondition(jobOrId: JobClaim) {
+  const id = typeof jobOrId === "string" ? jobOrId : jobOrId.id;
+  const conditions = [eq(jobs.id, id), eq(jobs.status, "running" as JobStatus)];
+  if (typeof jobOrId !== "string") {
+    conditions.push(
+      jobOrId.startedAt ? eq(jobs.startedAt, jobOrId.startedAt) : isNull(jobs.startedAt)
+    );
+  }
+  return { id, where: and(...conditions)! };
+}
+
+function logStaleClaim(op: "complete" | "fail", id: string) {
+  console.warn(
+    `[jobs] ${op}(${id}) ignored: job is no longer running under this claim ` +
+      `(released at shutdown, re-claimed, or cancelled)`
+  );
+}
+
+/**
+ * Marks a running job completed. Conditional: only succeeds while the job is
+ * still `running` under the caller's claim. Returns null (and logs) when it is
+ * a no-op, e.g. the job was released back to pending at shutdown and this is
+ * the old handler finishing late.
+ */
 export async function complete(
-  jobId: string,
+  jobOrId: JobClaim,
   result: JobResult
 ): Promise<Job | null> {
   const now = new Date();
+  const { id, where } = claimCondition(jobOrId);
 
   const [record] = await db
     .update(jobs)
@@ -118,26 +151,35 @@ export async function complete(
       completedAt: now,
       updatedAt: now,
     })
-    .where(eq(jobs.id, jobId))
+    .where(where)
     .returning();
 
-  return record ? recordToJob(record) : null;
+  if (!record) {
+    logStaleClaim("complete", id);
+    return null;
+  }
+  return recordToJob(record);
 }
 
+/**
+ * Records a failure (retry with backoff, or terminal). Same guard as
+ * complete(): a no-op returning null when the job is no longer running under
+ * the caller's claim.
+ */
 export async function fail(
-  jobId: string,
+  jobOrId: JobClaim,
   error: string,
   shouldRetry: boolean = true
 ): Promise<Job | null> {
   const now = new Date();
+  const { id, where } = claimCondition(jobOrId);
 
-  const [currentJob] = await db
-    .select()
-    .from(jobs)
-    .where(eq(jobs.id, jobId))
-    .limit(1);
+  const [currentJob] = await db.select().from(jobs).where(where).limit(1);
 
-  if (!currentJob) return null;
+  if (!currentJob) {
+    logStaleClaim("fail", id);
+    return null;
+  }
 
   const canRetry = shouldRetry && currentJob.attempts < currentJob.maxAttempts;
 
@@ -147,6 +189,8 @@ export async function fail(
   );
   const nextScheduledAt = new Date(now.getTime() + backoffMs);
 
+  // Re-check the guard on write: the job may have been released between the
+  // read and this update.
   const [record] = await db
     .update(jobs)
     .set({
@@ -156,10 +200,14 @@ export async function fail(
       completedAt: canRetry ? null : now,
       updatedAt: now,
     })
-    .where(eq(jobs.id, jobId))
+    .where(where)
     .returning();
 
-  return record ? recordToJob(record) : null;
+  if (!record) {
+    logStaleClaim("fail", id);
+    return null;
+  }
+  return recordToJob(record);
 }
 
 /**

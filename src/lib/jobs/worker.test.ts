@@ -37,7 +37,7 @@ describe("startWorker stop()", () => {
     const result = await stopping;
 
     expect(result).toEqual({ drained: true, released: [] });
-    expect(complete).toHaveBeenCalledWith("j1", { success: true });
+    expect(complete).toHaveBeenCalledWith(expect.objectContaining({ id: "j1" }), { success: true });
     expect(release).not.toHaveBeenCalled();
   });
 
@@ -54,6 +54,25 @@ describe("startWorker stop()", () => {
     expect(result).toEqual({ drained: false, released: ["j2"] });
     expect(release).toHaveBeenCalledWith("j2");
     expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("a job released at the timeout that finishes late completes under its old claim (queue no-ops it)", async () => {
+    let finish!: () => void;
+    registerHandler("test.late", () => new Promise<JobResult>((r) => (finish = () => r({ success: true }))));
+    const claimed = { ...job("j3", "test.late"), startedAt: new Date("2026-09-30T12:00:00Z") };
+    claim.mockResolvedValueOnce(claimed).mockResolvedValue(null);
+    complete.mockResolvedValue(null); // queue guard: job is pending again, nothing updated
+
+    const stop = await startWorker({ pollIntervalMs: 10 });
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const result = await stop({ timeoutMs: 50 });
+    expect(result).toEqual({ drained: false, released: ["j3"] });
+
+    finish();
+    await vi.waitFor(() => expect(complete).toHaveBeenCalled());
+    // The worker hands over the claim it got, so the queue can tell it is stale.
+    expect(complete).toHaveBeenCalledWith(claimed, { success: true });
+    expect(fail).not.toHaveBeenCalled();
   });
 
   it("stops claiming new jobs after stop()", async () => {

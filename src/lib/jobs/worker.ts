@@ -25,7 +25,7 @@ async function processJob(job: Job): Promise<void> {
   const handler = handlers.get(job.type);
 
   if (!handler) {
-    await fail(job.id, `No handler registered for job type: ${job.type}`, false);
+    await fail(job, `No handler registered for job type: ${job.type}`, false);
     return;
   }
 
@@ -33,14 +33,14 @@ async function processJob(job: Job): Promise<void> {
     const result = await handler(job);
 
     if (result.success) {
-      await complete(job.id, result);
+      await complete(job, result);
     } else {
-      await fail(job.id, result.error || "Job failed without error message");
+      await fail(job, result.error || "Job failed without error message");
     }
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : String(error);
-    await fail(job.id, errorMessage);
+    await fail(job, errorMessage);
   }
 }
 
