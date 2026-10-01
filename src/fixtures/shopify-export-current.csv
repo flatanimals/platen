@@ -6,7 +6,7 @@ classic-cotton-tee,,,,,,,,Size,Medium,Color,Black,,,TCT-M-BLK,123456789015,24.99
 premium-hoodie,Premium Pullover Hoodie,"<p>Heavyweight fleece hoodie.</p>",Threads & Co,Apparel > Clothing > Outerwear,Clothing,"hoodie, premium",active,Size,Medium,Color,Navy,,,PPH-M-NAV,223456789012,59.99,74.99,false
 premium-hoodie,,,,,,,,Size,Large,Color,Navy,,,PPH-L-NAV,223456789014,59.99,74.99,false
 organic-blend-coffee,Organic House Blend Coffee,"<p>Medium roast coffee.</p>",Brewed Awakenings,Food > Beverages > Coffee,Coffee,"organic, coffee",active,Size,12 oz Bag,,,,,OHB-12,334567890123,14.99,,false
-organic-blend-coffee,,,,,,,,Size,2 lb Bag,,,,,,OHB-2LB,334567890124,34.99,39.99,false
+organic-blend-coffee,,,,,,,,Size,2 lb Bag,,,,,OHB-2LB,334567890124,34.99,39.99,false
 simple-product,Simple Product,"<p>Simple product with no options.</p>",Minimal Co,Miscellaneous,Other,simple,active,Title,Default Title,,,,,SIMPLE-001,001234567890,9.99,,false
 no-vendor-product,Product Without Vendor,"<p>This product has no vendor.</p>",,Miscellaneous,Other,test,active,Title,Default Title,,,,,NVP-001,005678901234,12.99,,false
 draft-product,Draft Product,"<p>This is a draft product.</p>",Minimal Co,Miscellaneous,Other,draft,draft,Title,Default Title,,,,,DRAFT-001,006789012345,19.99,,false

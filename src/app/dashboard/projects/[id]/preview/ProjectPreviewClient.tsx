@@ -53,7 +53,7 @@ export function ProjectPreviewClient({
   const pdfUrl = `/api/projects/${projectId}/pdf?template=${templateId}&theme=${themeId}${colorPresetId !== "default" ? `&colorPreset=${colorPresetId}` : ""}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="project-preview">
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <div className="flex flex-wrap gap-6 items-start">
           <div className="w-48">
@@ -130,7 +130,7 @@ export function ProjectPreviewClient({
                 {" · "}
                 {template.grid.columns} × {template.grid.rows} = {template.tagsPerSheet} tags/sheet
               </div>
-              <div className="text-sm font-medium text-gray-700">
+              <div className="text-sm font-medium text-gray-700" data-testid="preview-tag-count">
                 {totalTagCount} tag{totalTagCount !== 1 ? "s" : ""} · {totalPages} page{totalPages !== 1 ? "s" : ""}
               </div>
             </div>
@@ -138,6 +138,7 @@ export function ProjectPreviewClient({
               href={pdfUrl}
               target="_blank"
               className="px-4 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
+              data-testid="generate-pdf-button"
             >
               Generate PDF
             </a>

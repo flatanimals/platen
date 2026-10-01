@@ -43,3 +43,7 @@ test-results/
 # Local storage (dev/CI only)
 .storage/
 .storage-test/
+
+# Playwright
+/test-results/
+/playwright-report/

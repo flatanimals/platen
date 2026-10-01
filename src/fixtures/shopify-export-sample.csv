@@ -30,4 +30,4 @@ no-barcode-product,Product Without Barcode,"<p>This variant has a SKU but no bar
 no-price-product,Product Without Price,"<p>This variant has no price.</p>",Minimal Co,Other,test,Title,Default Title,,,NOP-001,,,003456789012,https://example.com/no-price.jpg,false,active
 gift-card-product,Gift Card,"<p>A gift card for the store.</p>",,Gift Cards,gift,Denomination,$25,,,GC-25,25.00,,,https://example.com/gift-card.jpg,true,active
 image-only-row-test,Product With Extra Image Row,"<p>This product has an extra image-only row.</p>",Minimal Co,Other,test,Title,Default Title,,,IMG-001,19.99,,004567890123,https://example.com/main.jpg,false,active
-image-only-row-test,,,,,,,,,,,,,,,https://example.com/alt-image.jpg,false,
+image-only-row-test,,,,,,,,,,,,,,https://example.com/alt-image.jpg,false,

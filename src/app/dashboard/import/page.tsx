@@ -268,7 +268,7 @@ export default function ImportPage() {
   };
 
   return (
-    <div>
+    <div data-testid="import-page">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Import Catalog</h1>
       </div>
@@ -334,6 +334,7 @@ export default function ImportPage() {
                 ? "border-blue-500 bg-blue-50"
                 : "border-gray-300"
             }`}
+            data-testid="upload-dropzone"
           >
             <input
               ref={fileInputRef}
@@ -342,6 +343,7 @@ export default function ImportPage() {
               onChange={handleFileSelect}
               className="hidden"
               id="csv-upload"
+              data-testid="csv-file-input"
             />
             <label
               htmlFor="csv-upload"
@@ -374,7 +376,7 @@ export default function ImportPage() {
 
       {/* Shopify Preview */}
       {state === "preview" && detectedFormat === "shopify" && shopifySummary && (
-        <div className="space-y-6">
+        <div className="space-y-6" data-testid="shopify-preview">
           <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
             <div className="flex justify-between items-start mb-4">
               <div>
@@ -395,14 +397,14 @@ export default function ImportPage() {
             </div>
 
             {/* Shopify Counts Table (Kern's design §2) */}
-            <div className="border border-gray-200 rounded-lg overflow-hidden mb-6">
+            <div className="border border-gray-200 rounded-lg overflow-hidden mb-6" data-testid="shopify-summary">
               <table className="min-w-full">
                 <tbody className="divide-y divide-gray-200">
                   <tr>
                     <td className="px-4 py-3 text-sm text-gray-700">Products</td>
-                    <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900">{shopifySummary.products}</td>
+                    <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900" data-testid="products-count">{shopifySummary.products}</td>
                     <td className="px-4 py-3 text-sm text-gray-700">Variants → tags</td>
-                    <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900">{shopifySummary.variantsToTags}</td>
+                    <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900" data-testid="variants-count">{shopifySummary.variantsToTags}</td>
                   </tr>
                   <tr className="bg-gray-50">
                     <td className="px-4 py-3 text-sm text-gray-700">Skipped</td>
@@ -535,6 +537,7 @@ export default function ImportPage() {
                 onClick={handleImport}
                 disabled={!canImport}
                 className="px-6 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="confirm-import-button"
               >
                 Import {shopifySummary.variantsToTags} tags
               </button>
@@ -712,7 +715,7 @@ export default function ImportPage() {
 
       {/* Complete */}
       {state === "complete" && result && (
-        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200" data-testid="import-complete">
           <div className="flex items-center mb-4">
             <div className="flex-shrink-0">
               <svg className="h-8 w-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -729,15 +732,15 @@ export default function ImportPage() {
 
           {/* Shopify-specific result with prices changed */}
           {result.summary && (
-            <div className="border border-gray-200 rounded-lg overflow-hidden mb-6">
+            <div className="border border-gray-200 rounded-lg overflow-hidden mb-6" data-testid="import-result-summary">
               <table className="min-w-full">
                 <tbody className="divide-y divide-gray-200">
                   <tr>
                     <td className="px-4 py-3 text-sm text-gray-700">Tags imported</td>
-                    <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900">
+                    <td className="px-4 py-3 text-sm font-mono text-right font-medium text-gray-900" data-testid="tags-imported">
                       {result.items.created + result.items.updated}
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-700">
+                    <td className="px-4 py-3 text-sm text-gray-700" data-testid="import-breakdown">
                       ({result.items.created} new, {result.items.updated} updated)
                     </td>
                     <td></td>

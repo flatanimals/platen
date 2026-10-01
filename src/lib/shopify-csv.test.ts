@@ -630,6 +630,33 @@ no-sku-with-barcode,Product,,Small,,123456789012,19.99,active`;
 });
 
 describe("fixture file tests", () => {
+  // Issue #45: both repo fixtures must parse with no errors (the import UI
+  // blocks on parseErrors), and every row must match the header column count.
+  it.each(["shopify-export-sample.csv", "shopify-export-current.csv"])(
+    "%s parses with no parse errors",
+    (file) => {
+      const csvContent = fs.readFileSync(
+        path.join(process.cwd(), "src/fixtures", file),
+        "utf-8"
+      );
+      const result = parseShopifyCsv(csvContent);
+      expect(result.parseErrors).toEqual([]);
+    }
+  );
+
+  it("current-format fixture keeps SKU, barcode and price in their columns", () => {
+    const csvContent = fs.readFileSync(
+      path.join(process.cwd(), "src/fixtures/shopify-export-current.csv"),
+      "utf-8"
+    );
+    const result = parseShopifyCsv(csvContent);
+    const twoLb = result.items.find((i) => i.sku === "OHB-2LB");
+    expect(twoLb).toBeDefined();
+    expect(twoLb!.upc).toBe("334567890124");
+    expect(twoLb!.price).toBe("34.99");
+    expect(twoLb!.compareAtPrice).toBe("39.99");
+  });
+
   it("parses the legacy fixture file correctly", () => {
     const fixturePath = path.join(process.cwd(), "src/fixtures/shopify-export-sample.csv");
     const csvContent = fs.readFileSync(fixturePath, "utf-8");

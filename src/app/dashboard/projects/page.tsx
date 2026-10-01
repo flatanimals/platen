@@ -26,7 +26,7 @@ export default async function ProjectsPage() {
     )[0]?.count ?? 0) > 0;
 
   return (
-    <div>
+    <div data-testid="projects-page">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Projects</h1>
         <Link
@@ -40,13 +40,14 @@ export default async function ProjectsPage() {
       {allProjects.length === 0 ? (
         <EmptyState {...emptyStateCopy("projects", { hasCatalog })} />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="projects-grid">
           {allProjects.map((project) => (
             <div
               key={project.id}
               className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:border-gray-300 transition-colors"
+              data-testid={`project-card-${project.id}`}
             >
-              <h2 className="text-lg font-semibold text-gray-900 mb-1">
+              <h2 className="text-lg font-semibold text-gray-900 mb-1" data-testid="project-name">
                 {project.name}
               </h2>
               {project.description && (

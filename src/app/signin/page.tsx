@@ -63,6 +63,7 @@ export default function SignInPage() {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
               required
+              data-testid="email-input"
             />
           </div>
 
@@ -77,6 +78,7 @@ export default function SignInPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
               required
+              data-testid="password-input"
             />
           </div>
 
@@ -84,6 +86,7 @@ export default function SignInPage() {
             type="submit"
             disabled={loading}
             className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
+            data-testid="signin-button"
           >
             {loading ? "Signing in..." : "Sign In"}
           </button>

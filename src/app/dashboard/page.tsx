@@ -3,12 +3,18 @@ import { db } from "@/db";
 import { items, projects } from "@/db/schema";
 import { eq, count } from "drizzle-orm";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/EmptyState";
 import { emptyStateCopy } from "@/lib/empty-states";
 
 export default async function DashboardPage() {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  // The layout redirects unauthenticated users, but layout and page render in
+  // parallel; bail out before querying with an undefined accountId.
+  if (!accountId) {
+    redirect("/signin");
+  }
 
   const [itemCount] = await db
     .select({ count: count() })
@@ -21,7 +27,7 @@ export default async function DashboardPage() {
     .where(eq(projects.accountId, accountId));
 
   return (
-    <div>
+    <div data-testid="dashboard">
       <h1 className="text-2xl font-bold text-gray-900 mb-8">Dashboard</h1>
 
       {(itemCount?.count || 0) === 0 && (
@@ -34,18 +40,20 @@ export default async function DashboardPage() {
         <Link
           href="/dashboard/items"
           className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:border-blue-300 transition-colors"
+          data-testid="items-card"
         >
           <h2 className="text-lg font-semibold text-gray-900 mb-2">Items</h2>
-          <p className="text-3xl font-bold text-blue-600">{itemCount?.count || 0}</p>
+          <p className="text-3xl font-bold text-blue-600" data-testid="items-count">{itemCount?.count || 0}</p>
           <p className="text-sm text-gray-500 mt-1">Products in catalog</p>
         </Link>
 
         <Link
           href="/dashboard/projects"
           className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:border-blue-300 transition-colors"
+          data-testid="projects-card"
         >
           <h2 className="text-lg font-semibold text-gray-900 mb-2">Projects</h2>
-          <p className="text-3xl font-bold text-blue-600">{projectCount?.count || 0}</p>
+          <p className="text-3xl font-bold text-blue-600" data-testid="projects-count">{projectCount?.count || 0}</p>
           <p className="text-sm text-gray-500 mt-1">Tag projects</p>
         </Link>
 
