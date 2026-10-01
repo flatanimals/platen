@@ -32,6 +32,15 @@ Single home for Platen product documentation. **Convention:** see [CONVENTIONS.m
 - [12-month P&L scenario](./finance/pnl-12mo-scenario.md): low/base/high illustrative ramps
 - [Infra cost at 10 / 100 / 1,000 tenants](./finance/infra-cost-10-100-1000.md): sourced unit prices, sizing assumptions
 
+### Trust (Platen Trust)
+- [trust/phase1-data-inventory.md](trust/phase1-data-inventory.md): Phase 1 data inventory and must-nots
+- [trust/shopify-waitlist-must-nots.md](trust/shopify-waitlist-must-nots.md): Shopify experiment 1 waitlist rules
+- [trust/shopify-data-use-policy.md](trust/shopify-data-use-policy.md): Shopify minimum scopes, retention summary, listing data line
+- [trust/shopify-webhook-spec.md](trust/shopify-webhook-spec.md): compliance and lifecycle webhook behavior and acceptance checks
+- [trust/data-retention-matrix.md](trust/data-retention-matrix.md): every table, why it's kept, and when it's deleted
+- [trust/privacy-policy-draft.md](trust/privacy-policy-draft.md): privacy policy for both skins (draft, needs counsel)
+- [trust/terms-of-service-draft.md](trust/terms-of-service-draft.md): terms of service for both skins (draft, needs counsel)
+
 ### Decisions
 - [Proposal / locked bets](./decisions/proposal.md)
 
