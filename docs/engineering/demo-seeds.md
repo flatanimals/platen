@@ -30,6 +30,8 @@ Then navigate to http://localhost:3847
 | **Premium Spirits Co** | `spirits@demo.platen.app` | `demo123` | Wine/spirits distributor | Accounts → Total Wine → Projects → Preview |
 | **Trendy Threads** | `shopify@demo.platen.app` | `demo123` | Shopify retailer (imported catalog) | Projects → Summer Sale Tags → Preview |
 
+`demo123` is 7 characters, below the 8-character minimum for new passwords (signup, change password). Sign-in doesn't apply the minimum, so the demo logins keep working. They just can't be set again through the app. The change-password e2e restores `cstore`'s hash directly in the database.
+
 ## Tenant Details
 
 ### 1. Valley Beverage Distributors (Beer Distributor)

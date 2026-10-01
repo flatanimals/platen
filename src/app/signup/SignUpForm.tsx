@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PASSWORD_MIN_LENGTH } from "@/lib/password-rules";
 
 export function SignUpForm() {
   const router = useRouter();
@@ -121,10 +122,10 @@ export function SignUpForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-              minLength={6}
+              minLength={PASSWORD_MIN_LENGTH}
               required
             />
-            <p className="mt-1 text-xs text-gray-500">Minimum 6 characters</p>
+            <p className="mt-1 text-xs text-gray-500">Minimum {PASSWORD_MIN_LENGTH} characters</p>
           </div>
 
           <button

@@ -59,6 +59,8 @@ npm run e2e
 npm run e2e:ui
 ```
 
+`e2e/change-password.spec.ts` needs `DATABASE_URL` set for the Playwright process too (CI sets it). The seeded `demo123` is below the 8-character minimum for new passwords, so the spec resets `cstore`'s hash in the database afterwards (`e2e/db-reset.ts`). Without `DATABASE_URL` the spec is skipped.
+
 ### Run with Playwright Test Server
 
 Alternatively, configure Playwright to start the server automatically by adding to `playwright.config.ts`:

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { PASSWORD_MIN_LENGTH, passwordSchema } from "./password-rules";
 import {
   SMOKE_TENANT_NAME,
   TenantError,
@@ -70,6 +71,11 @@ describe("generateOneTimePassword", () => {
     const b = generateOneTimePassword();
     expect(a).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(a).not.toBe(b);
+  });
+  it("meets the password rules for new passwords (min 8)", () => {
+    const a = generateOneTimePassword();
+    expect(a.length).toBeGreaterThanOrEqual(PASSWORD_MIN_LENGTH);
+    expect(passwordSchema.safeParse(a).success).toBe(true);
   });
 });
 

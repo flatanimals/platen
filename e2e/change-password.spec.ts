@@ -1,8 +1,11 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { TENANTS, login, logout } from "./fixtures";
+import { resetSeedUserPassword } from "./db-reset";
 
-// Uses a seed user and puts its password back at the end (and in afterAll if
-// the test died mid-way), so the other specs still sign in with demo123.
+// Uses a seed user. The seeded demo123 is 7 characters, below the 8-character
+// minimum for NEW passwords, so the UI can't change it back; afterAll resets
+// the hash in the DB instead (bcrypt, like the seed), pass or fail, so the
+// other specs still sign in with demo123. Needs DATABASE_URL (CI has it).
 const USER = TENANTS.cstore;
 const ORIGINAL = USER.password;
 const TEMP = "e2e-Changed-pw-42";
@@ -25,31 +28,11 @@ async function expectSignInFails(page: Page, email: string, password: string) {
   await expect(page).toHaveURL(/\/signin/);
 }
 
-/** If TEMP still works, put ORIGINAL back. No-op when the password is already ORIGINAL. */
-async function restoreOriginalPassword(browser: Browser, baseURL: string | undefined) {
-  const ctx = await browser.newContext({ baseURL });
-  const page = await ctx.newPage();
-  try {
-    await page.goto("/signin");
-    await page.getByTestId("email-input").fill(USER.email);
-    await page.getByTestId("password-input").fill(TEMP);
-    await page.getByTestId("signin-button").click();
-    const landed = await page
-      .waitForURL("/dashboard", { timeout: 10_000 })
-      .then(() => true)
-      .catch(() => false);
-    if (landed) {
-      await changePassword(page, TEMP, ORIGINAL);
-      await expect(page.getByTestId("change-password-success")).toBeVisible();
-    }
-  } finally {
-    await ctx.close();
-  }
-}
-
 test.describe.serial("Change password", () => {
-  test.afterAll(async ({ browser, baseURL }) => {
-    await restoreOriginalPassword(browser, baseURL);
+  test.skip(!process.env.DATABASE_URL, "needs DATABASE_URL to restore the seed password afterwards");
+
+  test.afterAll(async () => {
+    await resetSeedUserPassword(USER.email, ORIGINAL);
   });
 
   test("signed-in user changes password; old one stops working", async ({ page, browser, baseURL }) => {
@@ -93,10 +76,20 @@ test.describe.serial("Change password", () => {
     await expectSignInFails(page, USER.email, ORIGINAL);
     await login(page, USER.email, TEMP);
 
-    // Restore so the rest of the suite keeps using demo123.
+    // The 7-character demo password is below the minimum for a new password:
+    // the form won't submit it (minLength) and the API rejects it.
     await changePassword(page, TEMP, ORIGINAL);
-    await expect(page.getByTestId("change-password-success")).toBeVisible();
-    await logout(page);
+    expect(await page.getByTestId("new-password-input").evaluate((el: HTMLInputElement) => el.validity.tooShort)).toBe(true);
+    await expect(page.getByTestId("change-password-success")).toHaveCount(0);
+    const res = await page.request.post("/api/account/password", {
+      data: { currentPassword: TEMP, newPassword: ORIGINAL, confirmPassword: ORIGINAL },
+    });
+    expect(res.status()).toBe(400);
+    expect((await res.json()).fieldErrors.newPassword).toEqual(["Password must be at least 8 characters"]);
+  });
+
+  test("after the reset, the seeded password signs in again", async ({ page }) => {
+    await resetSeedUserPassword(USER.email, ORIGINAL);
     await login(page, USER.email, ORIGINAL);
   });
 });

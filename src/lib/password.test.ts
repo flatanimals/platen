@@ -6,6 +6,7 @@ import {
   passwordChangeProof,
   verifyPasswordChangeProof,
   PASSWORD_MIN_LENGTH,
+  signInSchema,
 } from "./password";
 
 beforeAll(() => {
@@ -29,6 +30,32 @@ describe("passwordSchema (shared with signup)", () => {
   });
 });
 
+describe("minimum is 8 for new passwords", () => {
+  it("is 8", () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(8);
+  });
+  it("rejects a 7-character password (e.g. demo123) as a new password", () => {
+    expect(passwordSchema.safeParse("demo123").success).toBe(false);
+    expect(passwordSchema.safeParse("demo1234").success).toBe(true);
+  });
+  it("change-password rejects a 7-character new password", () => {
+    const r = changePasswordSchema.safeParse({ currentPassword: "old-password", newPassword: "short77", confirmPassword: "short77" });
+    expect(r.success).toBe(false);
+    expect(r.error!.flatten().fieldErrors.newPassword?.[0]).toBe("Password must be at least 8 characters");
+  });
+});
+
+describe("signInSchema does not enforce the minimum", () => {
+  it("accepts existing short passwords such as the 7-character demo123", () => {
+    expect(signInSchema.safeParse({ email: "cstore@demo.platen.app", password: "demo123" }).success).toBe(true);
+    expect(signInSchema.safeParse({ email: "old@example.com", password: "abcdef" }).success).toBe(true);
+  });
+  it("still requires an email and a non-empty password", () => {
+    expect(signInSchema.safeParse({ email: "cstore@demo.platen.app", password: "" }).success).toBe(false);
+    expect(signInSchema.safeParse({ email: "nope", password: "demo123" }).success).toBe(false);
+  });
+});
+
 describe("changePasswordSchema", () => {
   it("accepts a valid change", () => {
     expect(changePasswordSchema.safeParse(valid).success).toBe(true);
@@ -49,7 +76,7 @@ describe("changePasswordSchema", () => {
     expect(r.error!.flatten().fieldErrors.newPassword?.[0]).toMatch(/at least/);
   });
   it("rejects reusing the current password", () => {
-    const r = changePasswordSchema.safeParse({ currentPassword: "demo123", newPassword: "demo123", confirmPassword: "demo123" });
+    const r = changePasswordSchema.safeParse({ currentPassword: "same-password-1", newPassword: "same-password-1", confirmPassword: "same-password-1" });
     expect(r.success).toBe(false);
     expect(r.error!.flatten().fieldErrors.newPassword?.[0]).toMatch(/different/);
   });

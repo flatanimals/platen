@@ -4,8 +4,7 @@ import { compare } from "bcryptjs";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
-import { passwordFingerprint } from "@/lib/password";
+import { passwordFingerprint, signInSchema } from "@/lib/password";
 import { checkTokenPasswordVersion } from "@/lib/session-guard";
 
 async function lookupPasswordHash(userId: string): Promise<string | null> {
@@ -16,10 +15,6 @@ async function lookupPasswordHash(userId: string): Promise<string | null> {
   return row?.passwordHash ?? null;
 }
 
-const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
-});
 
 export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
   providers: [
@@ -30,7 +25,7 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const parsed = loginSchema.safeParse(credentials);
+        const parsed = signInSchema.safeParse(credentials);
         if (!parsed.success) {
           return null;
         }

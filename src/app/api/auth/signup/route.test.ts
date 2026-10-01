@@ -76,4 +76,13 @@ describe("POST /api/auth/signup", () => {
     expect(await res.json()).toMatchObject({ success: true, user: { id: "user-1" } });
     expect(insert).toHaveBeenCalledTimes(2);
   });
+
+  it("rejects a 7-character password when SIGNUP_ENABLED=true (minimum is 8)", async () => {
+    process.env.SIGNUP_ENABLED = "true";
+    const res = await POST(signupRequest({ ...validBody, password: "short77" }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.details.fieldErrors.password).toEqual(["Password must be at least 8 characters"]);
+    expect(insert).not.toHaveBeenCalled();
+  });
 });

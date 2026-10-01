@@ -90,7 +90,7 @@ Keep **one** TypeScript app. Do not resurrect separate “erp / proshop / manual
 ### Implementation quality notes
 
 - **Good:** Account cascade FKs; consistent route patterns; Tailwind UI is plain but coherent; seed + README make the happy path demoable.
-- **Rough:** `(session.user as any).accountId` everywhere (types exist in `auth-types.ts` but aren’t used consistently); global Playwright browser singleton with no shutdown hook; import “updated” counts increment even when only partial fields change; drag-and-drop is labeled but input is click-to-upload; password minimum length 6 is weak for anything beyond demo.
+- **Rough:** `(session.user as any).accountId` everywhere (types exist in `auth-types.ts` but aren’t used consistently); global Playwright browser singleton with no shutdown hook; import “updated” counts increment even when only partial fields change; drag-and-drop is labeled but input is click-to-upload; password minimum length 6 was weak for anything beyond demo (raised to 8 for new passwords in `src/lib/password-rules.ts`; sign-in still accepts existing shorter passwords).
 - **Deploy reality:** Playwright Chromium (~150MB+) must be installed in every runtime image — fine on Fly/Railway with a fat image, awkward on naive serverless.
 
 ---
