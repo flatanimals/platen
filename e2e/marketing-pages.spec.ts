@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { EXPECT_SIGNUP_ENABLED } from "./fixtures";
 
 test.describe("Marketing Pages", () => {
   test.describe("Home Page (/)", () => {
@@ -7,7 +8,12 @@ test.describe("Marketing Pages", () => {
       
       await expect(page.locator("h1")).toContainText("Print-ready shelf tags from your catalog");
       await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
-      await expect(page.getByRole("link", { name: "Try the demo" }).first()).toBeVisible();
+      if (EXPECT_SIGNUP_ENABLED) {
+        await expect(page.getByRole("link", { name: "Try the demo" }).first()).toBeVisible();
+      } else {
+        // Invite-only soft launch: the self-serve "Try the demo" (/signup) CTA is hidden.
+        await expect(page.getByRole("link", { name: "Try the demo" })).toHaveCount(0);
+      }
     });
 
     test("renders who it's for section with links to skin pages", async ({ page }) => {

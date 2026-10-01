@@ -2,7 +2,7 @@
 
 **Owner:** Ops · **Script:** `scripts/create-tenant.ts` (`npm run tenant:create`) · **Related:** [deploy-plan.md](deploy-plan.md), [smoke-check.md](smoke-check.md)
 
-During the soft launch Platen is **invite-only**. There is no self-serve signup and no email code yet, so every tenant is created by hand with `npm run tenant:create`, and Fletch hands the owner their one-time password himself, out of band.
+During the soft launch Platen is **invite-only**. Self-serve signup is turned off by the app (see [Self-serve signup is off](#self-serve-signup-is-off-signup_enabled)) and there is no email code yet, so every tenant is created by hand with `npm run tenant:create`, and Fletch hands the owner their one-time password himself, out of band.
 
 ## Order of operations
 
@@ -50,8 +50,30 @@ During the soft launch Platen is **invite-only**. There is no self-serve signup 
 
 The validation and decision logic is in `src/lib/tenant-onboarding.ts`, unit tested in `src/lib/tenant-onboarding.test.ts`.
 
+## Self-serve signup is off (`SIGNUP_ENABLED`)
+
+The app enforces invite-only with the `SIGNUP_ENABLED` env var (`src/lib/signup.ts`, unit tested in `src/lib/signup.test.ts` and `src/app/api/auth/signup/route.test.ts`).
+
+| `SIGNUP_ENABLED` | Result |
+|---|---|
+| `true` / `1` / `yes` / `on` | signup on, in any environment |
+| `false` / `0` / `no` / `off` | signup off, in any environment |
+| unset or empty | **off** when `NODE_ENV=production` (`next build` + `next start`, the Docker image, CI e2e); on under `next dev` and vitest |
+| anything else (a typo) | off (fails closed) |
+
+When signup is off:
+
+- `POST /api/auth/signup` returns **403** `{"error":"Platen is invite-only right now. Self-serve signup is turned off.","code":"signup_disabled"}` before it reads the body or touches the database, so nothing is created.
+- `/signup` shows "Platen is invite-only right now" with a Sign in button instead of the form.
+- `/signin` has no "Sign up" link, and the "Try the demo" buttons (they pointed at `/signup`) are hidden on `/` and `/distributors`.
+
+The signup route was the only code path that creates accounts or users; `tenant:create` and `smoke:tenant` are Ops scripts that write to the database directly and don't depend on the flag.
+
+Production sets `SIGNUP_ENABLED=false` explicitly ([deploy-plan §9](deploy-plan.md#9-secrets-and-env-vars)), though the default is already off. Don't set it to `true` during the soft launch.
+
+**Why the default depends on `NODE_ENV`:** production has to be safe without anyone remembering a variable, so a production build is off unless someone turns it on. Local `npm run dev` keeps the signup form working for development. CI e2e runs `npm run start` (production mode) with no `SIGNUP_ENABLED`, so CI tests the invite-only behaviour production ships with. No e2e test signs up (they all sign in as seeded demo tenants), so CI needed no workflow change. `e2e/signup-gate.spec.ts` checks the off state by default. To run e2e against a server with signup on (for example `npm run dev`), set `E2E_SIGNUP_ENABLED=true` for the Playwright runner.
+
 ## Known gaps (soft launch)
 
 - **No force-change-on-first-sign-in.** The app has no must-change-password flag and no change-password screen. The one-time password stays valid until someone reruns with `--reset-password`. This is a known soft-launch gap. Follow-up: a `must_change_password` column set by this script and enforced at sign-in.
-- **`/signup` is still live in code.** `src/app/signup` and `POST /api/auth/signup` let anyone create a tenant (always skin `distributor`). Invite-only is a policy, not enforced by the app. Follow-up: disable or gate signup before the production URL is shared.
 - **No email.** No invite or reset emails exist (deploy-plan §2), so the handover is manual until Resend templates land.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { isSignupEnabled } from "@/lib/signup";
 import { MarketingLayout, DemoTagSheetResponsive } from "@/components/marketing";
 
 export default async function Home() {
@@ -9,6 +10,9 @@ export default async function Home() {
   if (session) {
     redirect("/dashboard");
   }
+
+  // Invite-only soft launch: hide self-serve signup CTAs when SIGNUP_ENABLED is off.
+  const signupEnabled = isSignupEnabled();
 
   return (
     <MarketingLayout>
@@ -29,12 +33,14 @@ export default async function Home() {
               >
                 Sign in
               </Link>
-              <Link
-                href="/signup"
-                className="btn-outline text-center"
-              >
-                Try the demo
-              </Link>
+              {signupEnabled && (
+                <Link
+                  href="/signup"
+                  className="btn-outline text-center"
+                >
+                  Try the demo
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -203,7 +209,9 @@ export default async function Home() {
             Ready to print?
           </h2>
           <p className="text-slate mb-8">
-            Sign in to start, or try the demo with sample data.
+            {signupEnabled
+              ? "Sign in to start, or try the demo with sample data."
+              : "Platen is invite-only right now. Sign in with the login we sent you."}
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
@@ -212,12 +220,14 @@ export default async function Home() {
             >
               Sign in
             </Link>
-            <Link
-              href="/signup"
-              className="btn-outline text-center"
-            >
-              Try the demo
-            </Link>
+            {signupEnabled && (
+              <Link
+                href="/signup"
+                className="btn-outline text-center"
+              >
+                Try the demo
+              </Link>
+            )}
           </div>
         </div>
       </section>

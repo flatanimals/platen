@@ -1,5 +1,16 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
+/**
+ * Whether the server under test has self-serve signup ON (SIGNUP_ENABLED).
+ * CI runs e2e against `npm run start` (NODE_ENV=production) without
+ * SIGNUP_ENABLED, so the default expectation is OFF (invite-only). When running
+ * e2e against `npm run dev` or a server started with SIGNUP_ENABLED=true, set
+ * E2E_SIGNUP_ENABLED=true for the runner too.
+ */
+export const EXPECT_SIGNUP_ENABLED = /^(true|1|yes|on)$/i.test(
+  (process.env.E2E_SIGNUP_ENABLED ?? "").trim()
+);
+
 export interface TenantData {
   email: string;
   password: string;

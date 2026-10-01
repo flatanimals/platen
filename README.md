@@ -129,7 +129,7 @@ Open [http://localhost:3847](http://localhost:3847)
 
 ### Sign Up / Sign In
 
-1. Go to `/signup` to create a new account
+1. Go to `/signup` to create a new account (on by default under `npm run dev`; a production build is invite-only unless `SIGNUP_ENABLED=true`, see [docs/eng/tenant-onboarding.md](docs/eng/tenant-onboarding.md))
 2. Enter your business name, your name, email, and password
 3. The first user becomes the account owner
 

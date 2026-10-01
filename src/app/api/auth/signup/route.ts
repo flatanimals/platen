@@ -4,6 +4,10 @@ import { db } from "@/db";
 import { accounts, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { isSignupEnabled, SIGNUP_DISABLED_ERROR } from "@/lib/signup";
+
+// Read SIGNUP_ENABLED per request, never at build time.
+export const dynamic = "force-dynamic";
 
 const signupSchema = z.object({
   email: z.string().email(),
@@ -13,6 +17,11 @@ const signupSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // Invite-only soft launch: refuse before reading the body or touching the DB.
+  if (!isSignupEnabled()) {
+    return NextResponse.json(SIGNUP_DISABLED_ERROR, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const parsed = signupSchema.safeParse(body);
