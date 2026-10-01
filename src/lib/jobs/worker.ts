@@ -1,4 +1,4 @@
-import { claim, complete, fail } from "./queue";
+import { claim, complete, fail, release } from "./queue";
 import type { Job, JobPayload, JobHandler, JobResult } from "./types";
 
 interface WorkerOptions {
@@ -64,7 +64,25 @@ export async function runOnce(options: WorkerOptions = {}): Promise<boolean> {
   }
 }
 
-export async function startWorker(options: WorkerOptions = {}): Promise<() => void> {
+export interface StopOptions {
+  /** How long to wait for in-flight jobs before releasing them. Default 25s. */
+  timeoutMs?: number;
+}
+
+export interface StopResult {
+  /** True if every in-flight job finished inside the timeout. */
+  drained: boolean;
+  /** Job ids handed back to the queue because they didn't finish in time. */
+  released: string[];
+}
+
+/**
+ * Stops polling, waits for in-flight jobs, and releases any job still
+ * running after the timeout so another worker can pick it up.
+ */
+export type StopWorker = (options?: StopOptions) => Promise<StopResult>;
+
+export async function startWorker(options: WorkerOptions = {}): Promise<StopWorker> {
   const {
     types,
     concurrency = 1,
@@ -73,11 +91,11 @@ export async function startWorker(options: WorkerOptions = {}): Promise<() => vo
   } = options;
 
   let running = true;
-  let activeJobs = 0;
+  const active = new Set<string>();
 
   const poll = async () => {
     while (running) {
-      if (activeJobs >= concurrency) {
+      if (active.size >= concurrency) {
         await sleep(100);
         continue;
       }
@@ -86,7 +104,7 @@ export async function startWorker(options: WorkerOptions = {}): Promise<() => vo
         const job = await claim(types);
 
         if (job) {
-          activeJobs++;
+          active.add(job.id);
           processJob(job)
             .catch((error) => {
               if (onError && error instanceof Error) {
@@ -94,7 +112,7 @@ export async function startWorker(options: WorkerOptions = {}): Promise<() => vo
               }
             })
             .finally(() => {
-              activeJobs--;
+              active.delete(job.id);
             });
         } else {
           await sleep(pollIntervalMs);
@@ -108,10 +126,28 @@ export async function startWorker(options: WorkerOptions = {}): Promise<() => vo
     }
   };
 
-  poll();
+  const loop = poll();
 
-  return () => {
+  return async ({ timeoutMs = 25_000 }: StopOptions = {}) => {
     running = false;
+    const deadline = Date.now() + timeoutMs;
+
+    while (active.size > 0 && Date.now() < deadline) {
+      await sleep(100);
+    }
+    // Let the poll loop notice `running = false` (it may be mid-sleep).
+    await Promise.race([loop, sleep(Math.max(0, deadline - Date.now()))]);
+
+    const released: string[] = [];
+    for (const id of Array.from(active)) {
+      try {
+        if (await release(id)) released.push(id);
+      } catch (error) {
+        if (onError && error instanceof Error) onError(error);
+      }
+    }
+
+    return { drained: released.length === 0 && active.size === 0, released };
   };
 }
 

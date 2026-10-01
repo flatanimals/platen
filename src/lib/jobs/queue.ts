@@ -162,6 +162,28 @@ export async function fail(
   return record ? recordToJob(record) : null;
 }
 
+/**
+ * Hand a claimed job back to the queue without counting the attempt. Used by
+ * the worker on shutdown when a job can't finish inside the grace period.
+ * Only touches jobs still marked running.
+ */
+export async function release(jobId: string): Promise<Job | null> {
+  const now = new Date();
+
+  const [record] = await db
+    .update(jobs)
+    .set({
+      status: "pending" as JobStatus,
+      startedAt: null,
+      attempts: sql`GREATEST(${jobs.attempts} - 1, 0)`,
+      updatedAt: now,
+    })
+    .where(and(eq(jobs.id, jobId), eq(jobs.status, "running" as JobStatus)))
+    .returning();
+
+  return record ? recordToJob(record) : null;
+}
+
 export async function cancel(jobId: string): Promise<Job | null> {
   const now = new Date();
 

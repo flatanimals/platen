@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+.next
+dist
+coverage
+test-results
+playwright-report
+.storage
+.storage-test
+.env
+.env*.local
+*.tsbuildinfo
+docs
+e2e
+Dockerfile
+.dockerignore

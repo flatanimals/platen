@@ -25,9 +25,23 @@ async function getBrowser(): Promise<Browser> {
   if (!browser) {
     browser = await chromium.launch({
       headless: true,
+      // Playwright's default signal handlers close Chromium (and exit 130 on
+      // SIGINT) the moment a signal arrives, killing the in-flight render.
+      // The worker owns shutdown: it drains, then calls closeBrowser().
+      // Playwright still kills the browser when the Node process exits.
+      handleSIGINT: false,
+      handleSIGTERM: false,
+      handleSIGHUP: false,
     });
   }
   return browser;
+}
+
+/** Close the shared Chromium instance, if one was launched (worker shutdown). */
+export async function closeBrowser(): Promise<void> {
+  const b = browser;
+  browser = null;
+  if (b) await b.close();
 }
 
 const IMAGE_LOAD_TIMEOUT_MS = 30_000;

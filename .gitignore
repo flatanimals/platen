@@ -34,8 +34,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Drizzle (track migrations, ignore metadata)
-drizzle/meta/
+# Drizzle: drizzle/meta/ (journal + snapshots) IS tracked; drizzle-kit migrate needs it
+
 
 # Test artifacts
 playwright-report/
@@ -47,3 +47,6 @@ test-results/
 # Playwright
 /test-results/
 /playwright-report/
+
+# Worker bundle (npm run build:worker)
+/dist/
