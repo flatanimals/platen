@@ -3,6 +3,34 @@ import { redirect } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { TermsProvider } from "@/components/TermsProvider";
 import { getSkin } from "@/lib/skin";
+import { db } from "@/db";
+import { accounts, imports } from "@/db/schema";
+import { desc, eq } from "drizzle-orm";
+import type { ReportProblemProps } from "@/components/ReportProblemLink";
+
+async function loadReportContext(accountId: string, userEmail: string | null): Promise<ReportProblemProps> {
+  const [account, last] = await Promise.all([
+    db.query.accounts.findFirst({ where: eq(accounts.id, accountId), columns: { name: true } }),
+    db.query.imports.findFirst({ where: eq(imports.accountId, accountId), orderBy: [desc(imports.createdAt)] }),
+  ]);
+  return {
+    supportEmail: process.env.SUPPORT_EMAIL ?? null,
+    tenantName: account?.name ?? null,
+    accountId,
+    userEmail,
+    lastImport: last
+      ? {
+          id: last.id,
+          fileName: last.fileName,
+          format: last.format,
+          createdAt: last.createdAt.toISOString(),
+          itemsCreated: Number(last.itemsCreated),
+          itemsUpdated: Number(last.itemsUpdated),
+          pricesChanged: Number(last.pricesChanged),
+        }
+      : null,
+  };
+}
 
 export default async function DashboardLayout({
   children,
@@ -15,12 +43,16 @@ export default async function DashboardLayout({
     redirect("/signin");
   }
 
-  const skin = await getSkin((session.user as any)?.accountId);
+  const accountId = (session.user as any)?.accountId as string | undefined;
+  const [skin, report] = await Promise.all([
+    getSkin(accountId),
+    accountId ? loadReportContext(accountId, session.user?.email ?? null) : Promise.resolve(undefined),
+  ]);
 
   return (
     <div className="min-h-screen bg-gray-50">
       <TermsProvider skin={skin}>
-        <Nav userName={session.user?.name} />
+        <Nav userName={session.user?.name} report={report} />
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {children}
         </main>

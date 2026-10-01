@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useTerms } from "./TermsProvider";
+import { ReportProblemLink, type ReportProblemProps } from "./ReportProblemLink";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
@@ -14,7 +15,7 @@ const navItems = [
   { href: "/dashboard/import", label: "Import" },
 ];
 
-export function Nav({ userName }: { userName?: string | null }) {
+export function Nav({ userName, report }: { userName?: string | null; report?: ReportProblemProps }) {
   const pathname = usePathname();
   const t = useTerms();
 
@@ -47,6 +48,7 @@ export function Nav({ userName }: { userName?: string | null }) {
             </div>
           </div>
           <div className="flex items-center space-x-4">
+            {report && <ReportProblemLink {...report} />}
             {userName && (
               <span className="text-sm text-gray-600">{userName}</span>
             )}
