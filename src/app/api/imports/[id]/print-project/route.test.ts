@@ -66,9 +66,28 @@ describe("Print changed store picker (#55)", () => {
 describe("default project name (#55 §6)", () => {
   it("adds (2) when the same-day default name is taken", async () => {
     customersFindFirst.mockResolvedValue(undefined);
-    const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const today = new Date().toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "America/New_York",
+    });
     sameDayNames.mockResolvedValueOnce([{ name: `Changed prices · ${today}` }]);
     await call({ itemIds: [ITEM] });
     expect(projectValues.mock.calls[0][0]).toMatchObject({ name: `Changed prices · ${today} (2)` });
+  });
+
+  it("uses the ET date at 9 PM ET, not the next UTC day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-01T01:00:00Z")); // Sep 30, 9 PM EDT
+    try {
+      customersFindFirst.mockResolvedValue(undefined);
+      await call({ itemIds: [ITEM] });
+      expect(projectValues.mock.calls[0][0]).toMatchObject({
+        name: "Changed prices · Sep 30",
+        description: "Created from import on Sep 30, 2026",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

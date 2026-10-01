@@ -92,9 +92,11 @@ export async function POST(
     }
 
     const today = new Date();
+    // Tenant timezone is a later setting; ET for now so a 9 PM run keeps today's date.
     const dateStr = today.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
+      timeZone: "America/New_York",
     });
     let projectName = name;
     if (!projectName) {
@@ -115,6 +117,7 @@ export async function POST(
           month: "short",
           day: "numeric",
           year: "numeric",
+          timeZone: "America/New_York",
         })}`,
         customerId: customerId ?? null,
       })

@@ -180,13 +180,19 @@ export function ChangedPricesReview({
               </label>
             )}
           </div>
-          <button
-            onClick={handlePrintChanged}
-            disabled={selectedItems.size === 0 || loading}
-            className="px-6 py-2 bg-orange-600 text-white rounded-lg font-medium hover:bg-orange-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? "Creating..." : printTheseLabel(selectedItems.size)}
-          </button>
+          {selectedItems.size === 0 && !loading ? (
+            <p className="px-6 py-2 text-gray-600 font-medium" role="status">
+              Nothing selected.
+            </p>
+          ) : (
+            <button
+              onClick={handlePrintChanged}
+              disabled={loading}
+              className="px-6 py-2 bg-orange-600 text-white rounded-lg font-medium hover:bg-orange-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? "Creating..." : printTheseLabel(selectedItems.size)}
+            </button>
+          )}
         </div>
 
         {error && (
