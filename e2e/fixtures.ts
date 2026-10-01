@@ -69,7 +69,11 @@ export async function login(page: Page, email: string, password: string) {
 export async function logout(page: Page) {
   await page.goto("/api/auth/signout");
   await page.getByRole("button", { name: /sign out/i }).click();
-  await page.waitForURL("/");
+  // Auth.js lands on "/" or "/signin" depending on callbackUrl; either way the
+  // session must be gone.
+  await page.waitForURL((url) => url.pathname === "/" || url.pathname === "/signin");
+  await page.goto("/dashboard");
+  await page.waitForURL(/\/signin/);
 }
 
 export const test = base.extend<{ tenant: TenantData }>({

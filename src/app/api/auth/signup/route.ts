@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { accounts, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { BCRYPT_COST, passwordSchema } from "@/lib/password";
 import { isSignupEnabled, SIGNUP_DISABLED_ERROR } from "@/lib/signup";
 
 // Read SIGNUP_ENABLED per request, never at build time.
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const signupSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(6),
+  password: passwordSchema,
   name: z.string().min(1),
   accountName: z.string().min(1),
 });
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
       .returning();
 
     // Hash password and create user as owner
-    const passwordHash = await hash(password, 12);
+    const passwordHash = await hash(password, BCRYPT_COST);
     const [user] = await db
       .insert(users)
       .values({

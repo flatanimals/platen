@@ -5,13 +5,23 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { passwordFingerprint } from "@/lib/password";
+import { checkTokenPasswordVersion } from "@/lib/session-guard";
+
+async function lookupPasswordHash(userId: string): Promise<string | null> {
+  const row = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { passwordHash: true },
+  });
+  return row?.passwordHash ?? null;
+}
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
 });
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
   providers: [
     Credentials({
       name: "credentials",
@@ -46,18 +56,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           name: user.name,
           accountId: user.accountId,
           isOwner: user.isOwner,
+          pwv: passwordFingerprint(user.passwordHash),
         };
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
         token.accountId = (user as any).accountId;
         token.isOwner = (user as any).isOwner;
+        token.pwv = (user as any).pwv;
+        return token;
       }
-      return token;
+      // Sessions die when the user's password changes (except the one that
+      // changed it, which is re-issued via unstable_update + a server proof).
+      return checkTokenPasswordVersion(token, lookupPasswordHash, { trigger, session });
     },
     async session({ session, token }) {
       if (token && session.user) {

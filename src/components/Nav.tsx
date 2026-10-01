@@ -52,6 +52,17 @@ export function Nav({ userName, report }: { userName?: string | null; report?: R
             {userName && (
               <span className="text-sm text-gray-600">{userName}</span>
             )}
+            <Link
+              href="/dashboard/account"
+              className={`text-sm ${
+                pathname.startsWith("/dashboard/account")
+                  ? "text-blue-700 font-medium"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+              data-testid="nav-account"
+            >
+              Account
+            </Link>
             <button
               onClick={() => signOut({ callbackUrl: "/" })}
               className="text-sm text-gray-600 hover:text-gray-900"
