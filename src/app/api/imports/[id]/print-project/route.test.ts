@@ -40,6 +40,16 @@ const call = (body: unknown) =>
 
 beforeEach(() => vi.clearAllMocks());
 
+describe("pruned or junk import id (#55 history)", () => {
+  it("404s a non-uuid id without querying", async () => {
+    const res = await POST(
+      new NextRequest("http://localhost/api/imports/nope/print-project", { method: "POST", body: "{}" }),
+      { params: { id: "nope" } }
+    );
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("Print changed store picker (#55)", () => {
   it("links the project to a store in this tenant", async () => {
     customersFindFirst.mockResolvedValue({ id: STORE });

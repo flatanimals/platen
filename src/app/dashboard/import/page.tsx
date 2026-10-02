@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import { formatSkipBreakdown, type SkipBreakdown } from "@/lib/import-skips";
 import { changedLine } from "@/lib/import-result";
+import { RecentImports } from "./RecentImports";
 import { CSV_TEMPLATE, CSV_TEMPLATE_FILENAME } from "@/lib/csv-template";
 
 interface PreviewRow {
@@ -98,6 +99,7 @@ export default function ImportPage() {
   const [detectedFormat, setDetectedFormat] = useState<ImportFormat>("platen");
   const [canImport, setCanImport] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [historyKey, setHistoryKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -223,6 +225,7 @@ export default function ImportPage() {
 
       setResult(data.result);
       setState("complete");
+      setHistoryKey((k) => k + 1);
     } catch {
       setError("Import failed");
       setState("error");
@@ -866,6 +869,8 @@ export default function ImportPage() {
           </div>
         </div>
       )}
+
+      <RecentImports refreshKey={historyKey} />
     </div>
   );
 }

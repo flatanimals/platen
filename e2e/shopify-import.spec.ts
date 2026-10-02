@@ -70,5 +70,18 @@ test.describe("Shopify CSV Import", () => {
       .getByTestId("import-breakdown")
       .textContent();
     expect(secondBreakdown).toMatch(/\(0 new, \d+ updated\)/);
+
+    // Recent imports (#55): both runs listed (newest first); the unchanged
+    // re-import shows "No price changes" with no Review link.
+    const rows = page.getByTestId("recent-import-row");
+    await expect(rows.first().getByTestId("recent-import-result")).toHaveText("No price changes");
+    await expect(rows.first().getByTestId("recent-import-latest")).toBeVisible();
+    await expect(rows.first().getByRole("link", { name: /Review/ })).toHaveCount(0);
+    expect(await rows.count()).toBeGreaterThanOrEqual(2);
+  });
+
+  test("a review link to a cleared (pruned) import shows the cleared state", async ({ page }) => {
+    await page.goto("/dashboard/print/changed/00000000-0000-4000-8000-000000000000");
+    await expect(page.getByTestId("import-cleared")).toContainText("older than your last 10");
   });
 });

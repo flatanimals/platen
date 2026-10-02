@@ -27,6 +27,7 @@ vi.mock("@/db", () => {
       },
     }),
     update: () => ({ set: () => ({ where: async () => undefined }) }),
+    execute: async () => [], // #55 history retention prune
   };
   return { db: { transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) } };
 });

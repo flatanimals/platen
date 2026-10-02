@@ -148,4 +148,59 @@ qa-good-third,QA Good Third,QA Goods,active,Title,Default Title,QA-GT-3,,9.00`;
     expect(changed.map((r) => [r.oldPrice, r.newPrice])).toEqual([["7.00", "7.50"]]);
     expect(fresh.map((r) => r.newPrice)).toEqual(["4.00"]);
   });
+
+  it("records a run with nothing to review, but returns no importId (#55 history)", async () => {
+    await importCsv(csv);
+    const again = await importCsv(csv);
+    expect(again.status).toBe(200);
+    expect(again.body.result.importId).toBeUndefined();
+    const runs = await db.select().from(schema.imports).where(eq(schema.imports.accountId, state.accountId));
+    expect(runs).toHaveLength(2);
+  });
+
+  it("keeps the newest 10 runs per tenant; the 11th prunes the oldest and its change rows; other tenants untouched", async () => {
+    const { and, inArray, asc } = await import("drizzle-orm");
+    const other = randomUUID();
+    await db.insert(schema.accounts).values({ id: other, name: "vitest #48 rollback" });
+    const otherRuns = Array.from({ length: 12 }, (_, i) => ({
+      accountId: other,
+      format: "platen",
+      fileName: `other-${i}.csv`,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+    }));
+    await db.insert(schema.imports).values(otherRuns);
+
+    const first = await importCsv(csv); // run 1: 3 new items, has change rows
+    const firstId = first.body.result.importId as string;
+    expect(firstId).toBeTruthy();
+    for (let i = 0; i < 9; i++) {
+      await importCsv(csv.replace("QA-GF-1,,7.00", `QA-GF-1,,7.${String(i + 10)}`));
+    }
+    let mine = await db.select().from(schema.imports).where(eq(schema.imports.accountId, state.accountId));
+    expect(mine).toHaveLength(10);
+    expect(mine.some((r) => r.id === firstId)).toBe(true);
+
+    await importCsv(csv.replace("QA-GF-1,,7.00", "QA-GF-1,,6.00")); // run 11
+    mine = await db
+      .select()
+      .from(schema.imports)
+      .where(eq(schema.imports.accountId, state.accountId))
+      .orderBy(asc(schema.imports.createdAt));
+    expect(mine).toHaveLength(10);
+    expect(mine.some((r) => r.id === firstId)).toBe(false);
+    const orphanRows = await db
+      .select()
+      .from(schema.importPriceChanges)
+      .where(eq(schema.importPriceChanges.importId, firstId));
+    expect(orphanRows).toHaveLength(0);
+
+    // Items themselves are never touched by pruning.
+    expect((await counts()).items).toBe(3);
+
+    const theirs = await db
+      .select()
+      .from(schema.imports)
+      .where(and(eq(schema.imports.accountId, other), inArray(schema.imports.fileName, otherRuns.map((r) => r.fileName))));
+    expect(theirs).toHaveLength(12);
+  });
 });

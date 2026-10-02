@@ -8,6 +8,19 @@ import { ChangedPricesReview } from "./ChangedPricesReview";
 import { mapProjectItemToTagData } from "@/lib/templates/tag-data";
 import { changedLine } from "@/lib/import-result";
 import { loadDoorPricesByStore } from "@/lib/store-prices";
+import { isUuid, PRUNED_IMPORT_MESSAGE } from "@/lib/import-history";
+
+/** A run outside the tenant's last 10 (pruned), or an id that never existed here (#55 history). */
+function ClearedImport() {
+  return (
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center" data-testid="import-cleared">
+      <p className="text-gray-700 mb-4">{PRUNED_IMPORT_MESSAGE}</p>
+      <Link href="/dashboard/import" className="text-blue-600 hover:underline">
+        Go to Import
+      </Link>
+    </div>
+  );
+}
 
 export default async function PrintChangedPage({
   params,
@@ -21,6 +34,10 @@ export default async function PrintChangedPage({
     notFound();
   }
 
+  if (!isUuid(params.importId)) {
+    return <ClearedImport />;
+  }
+
   const importRecord = await db.query.imports.findFirst({
     where: and(
       eq(imports.id, params.importId),
@@ -29,7 +46,8 @@ export default async function PrintChangedPage({
   });
 
   if (!importRecord) {
-    notFound();
+    // Same screen for "pruned" and "not yours": never reveals another tenant's run.
+    return <ClearedImport />;
   }
 
   const priceChangesRaw = await db.query.importPriceChanges.findMany({

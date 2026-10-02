@@ -38,6 +38,9 @@ export interface Terms {
   /** Footnote under the Print changed store picker (#55). */
   pickerFootnote: string;
   pickerNoneOption: string;
+  /** "Recent imports" card on /dashboard/import (#55 history, docs/brand/14 §4). */
+  historyEmpty: string;
+  historyFootnote: string;
 }
 
 const DISTRIBUTOR: Terms = {
@@ -69,6 +72,8 @@ const DISTRIBUTOR: Terms = {
   storePricing: true,
   pickerFootnote: "Prices shown are catalog prices. If the account has its own door price for an item, that price prints and the row is marked.",
   pickerNoneOption: "No account (catalog prices)",
+  historyEmpty: "No imports yet. Your price book imports will show up here.",
+  historyFootnote: "Platen keeps your last 10 imports.",
 };
 
 const RETAILER: Terms = {
@@ -100,6 +105,8 @@ const RETAILER: Terms = {
   storePricing: false,
   pickerFootnote: "Prices are the same across stores in this version.",
   pickerNoneOption: "All stores (no store label)",
+  historyEmpty: "No imports yet. Your product exports will show up here.",
+  historyFootnote: "Platen keeps your last 10 imports.",
 };
 
 export function terms(skin: Skin | string | null | undefined): Terms {

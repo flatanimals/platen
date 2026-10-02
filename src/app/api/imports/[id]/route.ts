@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { isUuid } from "@/lib/import-history";
 import { db } from "@/db";
 import { imports, importPriceChanges } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -17,6 +18,10 @@ export async function GET(
 
     const accountId = (session.user as any).accountId;
     const importId = params.id;
+    // A pruned or junk id is a plain 404, never a Postgres uuid error (#55 history).
+    if (!isUuid(importId)) {
+      return NextResponse.json({ error: "Import not found" }, { status: 404 });
+    }
 
     const importRecord = await db.query.imports.findFirst({
       where: and(eq(imports.id, importId), eq(imports.accountId, accountId)),

@@ -42,6 +42,8 @@ vi.mock("@/db", () => {
         return { where: async () => undefined };
       },
     }),
+    // Retention prune (#55 history). The real DELETE is covered in route.db.test.ts.
+    execute: async () => [],
   };
   transaction.mockImplementation(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx));
   return { db: { transaction } };

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { brands, packages, items, imports, importPriceChanges } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
+import { IMPORT_RETENTION, hasReview } from "@/lib/import-history";
 import Papa from "papaparse";
 import { z } from "zod";
 import { parsePrice } from "@/lib/price";
@@ -21,6 +22,69 @@ import {
 import { buildSkipBreakdown, type SkipBreakdown, type SkipEntry } from "@/lib/import-skips";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Record one import run plus its change rows, then prune the tenant's runs
+ * beyond IMPORT_RETENTION (oldest first) in the same transaction. Change rows
+ * of pruned runs cascade. Returns the run id when it has something to review.
+ */
+async function recordImportRun(
+  tx: Tx,
+  run: {
+    accountId: string;
+    format: "shopify" | "platen";
+    fileName?: string;
+    created: number;
+    updated: number;
+    priceChanges: PriceChange[];
+    newItems: { itemId: string; price: string; rowIndex: number }[];
+  }
+): Promise<string | undefined> {
+  const [importRecord] = await tx
+    .insert(imports)
+    .values({
+      accountId: run.accountId,
+      format: run.format,
+      fileName: run.fileName || null,
+      itemsCreated: String(run.created),
+      itemsUpdated: String(run.updated),
+      pricesChanged: String(run.priceChanges.length),
+    })
+    .returning();
+
+  if (run.priceChanges.length > 0 || run.newItems.length > 0) {
+    await tx.insert(importPriceChanges).values([
+      ...run.priceChanges.map((pc) => ({
+        importId: importRecord.id,
+        itemId: pc.itemId,
+        oldPrice: pc.oldPrice,
+        newPrice: pc.newPrice,
+        rowIndex: pc.rowIndex,
+      })),
+      ...run.newItems.map((n) => ({
+        importId: importRecord.id,
+        itemId: n.itemId,
+        oldPrice: null,
+        newPrice: n.price || "0",
+        isNew: true,
+        rowIndex: n.rowIndex,
+      })),
+    ]);
+  }
+
+  await tx.execute(sql`
+    delete from imports
+    where account_id = ${run.accountId}
+      and id not in (
+        select id from imports where account_id = ${run.accountId}
+        order by created_at desc, id desc
+        limit ${IMPORT_RETENTION}
+      )`);
+
+  return hasReview({ itemsCreated: run.newItems.length, pricesChanged: run.priceChanges.length })
+    ? importRecord.id
+    : undefined;
+}
 
 interface PriceChange {
   itemId: string;
@@ -780,40 +844,18 @@ async function performShopifyImport(
   progress.rowNumber = 0;
   result.priceChanges = priceChanges;
 
-  // An import with new items is recorded too, so Print changed can offer them (#55).
-  if (priceChanges.length > 0 || newItems.length > 0) {
-    const [importRecord] = await tx
-      .insert(imports)
-      .values({
-        accountId,
-        format: "shopify",
-        fileName: fileName || null,
-        itemsCreated: String(result.items.created),
-        itemsUpdated: String(result.items.updated),
-        pricesChanged: String(priceChanges.length),
-      })
-      .returning();
-
-    result.importId = importRecord.id;
-
-    await tx.insert(importPriceChanges).values([
-      ...priceChanges.map((pc) => ({
-        importId: importRecord.id,
-        itemId: pc.itemId,
-        oldPrice: pc.oldPrice,
-        newPrice: pc.newPrice,
-        rowIndex: pc.rowIndex,
-      })),
-      ...newItems.map((n) => ({
-        importId: importRecord.id,
-        itemId: n.itemId,
-        oldPrice: null,
-        newPrice: n.price || "0",
-        isNew: true,
-        rowIndex: n.rowIndex,
-      })),
-    ]);
-  }
+  // Every run is recorded (#55 history), and the tenant keeps its newest
+  // IMPORT_RETENTION runs. importId is only returned when there is something
+  // to review, so the result screen links to Print changed only then.
+  result.importId = await recordImportRun(tx, {
+    accountId,
+    format: "shopify",
+    fileName,
+    created: result.items.created,
+    updated: result.items.updated,
+    priceChanges,
+    newItems,
+  });
 
   return result;
 }
@@ -1029,40 +1071,18 @@ async function performImport(
   result.packages.updated = updatedPackageIds.size;
   result.priceChanges = priceChanges;
 
-  // An import with new items is recorded too, so Print changed can offer them (#55).
-  if (priceChanges.length > 0 || newItems.length > 0) {
-    const [importRecord] = await tx
-      .insert(imports)
-      .values({
-        accountId,
-        format: "platen",
-        fileName: fileName || null,
-        itemsCreated: String(result.items.created),
-        itemsUpdated: String(result.items.updated),
-        pricesChanged: String(priceChanges.length),
-      })
-      .returning();
-
-    result.importId = importRecord.id;
-
-    await tx.insert(importPriceChanges).values([
-      ...priceChanges.map((pc) => ({
-        importId: importRecord.id,
-        itemId: pc.itemId,
-        oldPrice: pc.oldPrice,
-        newPrice: pc.newPrice,
-        rowIndex: pc.rowIndex,
-      })),
-      ...newItems.map((n) => ({
-        importId: importRecord.id,
-        itemId: n.itemId,
-        oldPrice: null,
-        newPrice: n.price || "0",
-        isNew: true,
-        rowIndex: n.rowIndex,
-      })),
-    ]);
-  }
+  // Every run is recorded (#55 history), and the tenant keeps its newest
+  // IMPORT_RETENTION runs. importId is only returned when there is something
+  // to review, so the result screen links to Print changed only then.
+  result.importId = await recordImportRun(tx, {
+    accountId,
+    format: "platen",
+    fileName,
+    created: result.items.created,
+    updated: result.items.updated,
+    priceChanges,
+    newItems,
+  });
 
   return result;
 }
