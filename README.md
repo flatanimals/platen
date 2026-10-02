@@ -80,11 +80,24 @@ NEXTAUTH_URL=http://localhost:3847
 docker-compose up -d
 ```
 
-### 4. Push the database schema
+### 4. Apply database migrations
 
 ```bash
-npm run db:push
+DATABASE_URL=postgresql://platen:platen_dev_password@localhost:5432/platen npm run db:migrate
 ```
+
+Use the same `DATABASE_URL` as in your `.env.local` (`npm run db:migrate:local` reads it from `.env.local` for you). On a fresh database this creates every table and records each migration in `drizzle.__drizzle_migrations`.
+
+> **Already have a local DB built with `db:push`?** Don't run `db:migrate` on it directly. Mark it first, then migrate:
+>
+> ```bash
+> export DATABASE_URL=postgresql://platen:platen_dev_password@localhost:5432/platen
+> npm run db:baseline-mark -- --dry-run   # check only
+> npm run db:baseline-mark                # record the baseline
+> npm run db:migrate
+> ```
+>
+> If the dry run reports the `accounts_skin_check` CHECK missing (`db:push` never creates it), add `--add-skin-check` to both commands. This works for DBs pushed before #99. A DB pushed from a newer schema already has the later migrations' columns, so `db:migrate` fails with `column "row_index" of relation "import_price_changes" already exists`. For a local dev DB, recreate it instead: `docker-compose down -v && docker-compose up -d`, then run `db:migrate` (and `db:seed`) as above. Why this is needed: [deploy plan §10.2, "Push-built DBs: mark before you migrate"](docs/eng/deploy-plan.md#102-migrate).
 
 ### 5. Seed demo data (optional)
 
@@ -219,8 +232,10 @@ See [docs/engineering/shopify-csv-import.md](docs/engineering/shopify-csv-import
 | `npm run build` | Build for production |
 | `npm run start` | Start production server |
 | `npm run lint` | Run ESLint |
-| `npm run db:push` | Push schema changes to database |
-| `npm run db:generate` | Generate Drizzle migrations |
+| `npm run db:migrate` | Apply migrations in `drizzle/` (needs `DATABASE_URL` set; `db:migrate:local` reads `.env.local`) |
+| `npm run db:baseline-mark` | Mark a DB built with `db:push` as at the baseline before its first `db:migrate` (`-- --dry-run` to check only) |
+| `npm run db:generate` | Generate a migration from `src/db/schema.ts` changes |
+| `npm run db:push` | Prototyping only: push schema changes straight to a throwaway local DB, with no migration recorded. Never use it on shared or prod DBs; commit schema changes as a migration via `db:generate` |
 | `npm run db:studio` | Open Drizzle Studio |
 | `npm run db:seed` | Seed database with demo data |
 
