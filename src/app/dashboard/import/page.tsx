@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import { formatSkipBreakdown, type SkipBreakdown } from "@/lib/import-skips";
 import { changedLine } from "@/lib/import-result";
+import { CSV_TEMPLATE, CSV_TEMPLATE_FILENAME } from "@/lib/csv-template";
 
 interface PreviewRow {
   rowNumber: number;
@@ -85,14 +86,6 @@ interface ImportResult {
 type ImportState = "idle" | "uploading" | "preview" | "importing" | "complete" | "error";
 type ImportFormat = "platen" | "shopify";
 
-const CSV_TEMPLATE = `manufacturer_name,brand_name,brand_description,package_name,package_size,package_unit,package_description,item_name,item_sku,item_price,item_description
-Nature's Best Foods Inc.,Nature's Best,Fresh produce and natural foods,Bunch,1,bunch,Fresh produce bunch,Organic Bananas,PROD-001,1.49,Fresh organic bananas sold by the bunch
-Nature's Best Foods Inc.,Nature's Best,,5oz Container,5,oz,Small container,Baby Spinach,PROD-002,4.49,Organic baby spinach leaves
-Organic Valley Cooperative,Organic Valley,Premium organic dairy,Gallon,1,gal,1 gallon container,Organic Whole Milk,PROD-003,4.99,Fresh organic whole milk
-Organic Valley Cooperative,Organic Valley,,Half Gallon,0.5,gal,Half gallon container,Organic 2% Milk,PROD-004,3.49,Fresh organic 2% milk
-Organic Valley Cooperative,Organic Valley,,Dozen Eggs,12,ct,Carton of 12 eggs,Free Range Eggs,PROD-005,6.49,Dozen large free range eggs
-,Artisan Bakery,Hand-crafted baked goods,Single Loaf,1,loaf,Single artisan loaf,Sourdough Bread,PROD-006,5.99,Fresh baked artisan sourdough loaf`;
-
 export default function ImportPage() {
   const [state, setState] = useState<ImportState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +106,7 @@ export default function ImportPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "catalog-import-template.csv";
+    a.download = CSV_TEMPLATE_FILENAME;
     a.click();
     URL.revokeObjectURL(url);
   };
