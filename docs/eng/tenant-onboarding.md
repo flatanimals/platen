@@ -6,7 +6,7 @@ During the soft launch Platen is **invite-only**. Self-serve signup is turned of
 
 ## Order of operations
 
-1. **Pilot gates first.** The restore drill (gate **G3**, [deploy-plan §10.5](deploy-plan.md#105-restore-drill-pilot-gate-g3-then-monthly)) must have passed, with the result logged, **before any real tenant's data goes in**. That includes the tenant's account row: don't run `tenant:create` against production until G3 is green. Migrations (G2) and the smoke check (G4) come before it too.
+1. **Pilot gates first.** The restore drill (gate **G3**, [deploy-plan §10.5](deploy-plan.md#105-restore-drill-pilot-gate-g3-then-monthly)) must have passed, with the result logged, **before any real tenant's data goes in**. That includes the tenant's account row: don't run `tenant:create` against production until G3 is green. Migrations (G2) and the smoke check (G4) come before it too. After the **first** real tenant is created, run the drill once more so it is proven on real data (setup checklist §5.3).
 2. **Create the tenant** (needs DB access, the same migrate URL CI uses for `smoke:tenant`):
 
    ```sh
@@ -16,8 +16,11 @@ During the soft launch Platen is **invite-only**. Self-serve signup is turned of
    ```
 
 3. **Hand over the password.** The script prints `ONE-TIME PASSWORD for <email> …: <password>` once, to the terminal of whoever ran it. Fletch gives it to the tenant owner himself, out of band (phone, in person, or another channel he trusts). Then clear the terminal or scrollback.
-4. **The owner signs in** at `/signin` with the email exactly as printed (stored lowercase; sign-in matches the email exactly) and the one-time password, and should change it as soon as the app lets them (see Known gaps).
-5. **The owner sets up their own catalog** (Import or Items). The script creates no seed data and no demo items.
+4. **The owner signs in** at `/signin` with the email exactly as printed (stored lowercase; sign-in matches the email exactly) and the one-time password, then changes it right away under **Account** (`/dashboard/account`, linked in the dashboard header). The new password must be at least 8 characters, and changing it signs out the owner's other sessions (the one that made the change stays signed in). Nothing forces this change yet (see Known gaps), so remind the owner when you hand over the password.
+5. **The owner sets up their own catalog** under **Import** (`/dashboard/import`) or **Items**. The script creates no seed data and no demo items.
+   - The Import page's **Download Platen CSV Template** button gives the native format: `manufacturer_name, brand_name, brand_description, package_name, package_size, package_unit, package_description, item_name, item_sku, item_price, item_description`. Items are matched by SKU, brands by name, packages by brand + package name.
+   - **`item_upc` is accepted** as an optional extra column (so is `item_external_id`), even though the downloadable template doesn't include it. Add the column header and the import stores it as the item's UPC. Example in [phase1-distributor-mvp.md](../engineering/phase1-distributor-mvp.md#csv-import).
+   - A Shopify product export is detected automatically ([shopify-csv-import.md](../engineering/shopify-csv-import.md)).
 
 ## The script
 
@@ -75,5 +78,5 @@ Production sets `SIGNUP_ENABLED=false` explicitly ([deploy-plan §9](deploy-plan
 
 ## Known gaps (soft launch)
 
-- **No force-change-on-first-sign-in.** The app has no must-change-password flag and no change-password screen. The one-time password stays valid until someone reruns with `--reset-password`. This is a known soft-launch gap. Follow-up: a `must_change_password` column set by this script and enforced at sign-in.
+- **No force-change-on-first-sign-in.** Owners can change their password under Account (`/dashboard/account`), but the app has no must-change-password flag, so nothing makes them. The one-time password stays valid until the owner changes it or someone reruns with `--reset-password`. This is a known soft-launch gap. Follow-up: a `must_change_password` column set by this script and enforced at sign-in.
 - **No email.** No invite or reset emails exist (deploy-plan §2), so the handover is manual until Resend templates land.

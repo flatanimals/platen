@@ -43,15 +43,17 @@ Nothing in any real tenant. The throwaway project is deleted. One `jobs` row and
 
 ## Calling it from CI
 
-The deploy workflow (`.github/workflows/deploy.yml`, sketched in deploy-plan §8) needs a human or a `workflow`-scoped token to commit. After `flyctl deploy`:
+The deploy workflow (`.github/workflows/deploy.yml`, sketched in deploy-plan §8) needs a human or a `workflow`-scoped token to commit. `smoke:tenant` only needs the migrated DB, so it runs right after the migrate step and **before** `flyctl deploy`; `npm run smoke` runs after the deploy:
 
 ```yaml
+      # after "Migrate", before "Deploy"
       - name: Smoke tenant (idempotent; never the demo seed)
         run: npm run smoke:tenant
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATE }}
           SMOKE_USER_EMAIL: ${{ secrets.SMOKE_USER_EMAIL }}
           SMOKE_USER_PASSWORD: ${{ secrets.SMOKE_USER_PASSWORD }}
+      # ... Deploy (flyctl deploy) ...
       - name: Smoke check
         run: npm run smoke
         timeout-minutes: 3
@@ -66,13 +68,35 @@ The deploy workflow (`.github/workflows/deploy.yml`, sketched in deploy-plan §8
 
 - A non-zero exit from `npm run smoke` fails the step, so `if: failure()` rolls the app back. The rollback reverts the app, not the schema (see the expand/contract rule in deploy-plan §8).
 - Secrets in the `production` environment: `SMOKE_USER_EMAIL` and `SMOKE_USER_PASSWORD`. They belong to the dedicated smoke user, not a real tenant. Use a password of at least 12 characters (`openssl rand -base64 24`).
-- `smoke:tenant` needs DB access, so CI runs it with the migrate URL. Running it once by hand after the first deploy also works, since it only has to exist.
+- `smoke:tenant` needs DB access, so CI runs it with the migrate URL. For the first deploy it is run by hand right after the first migrate (setup checklist §5.3), so the restore drill has rows to compare; the CI step just keeps it idempotently up to date.
 
 ## Running it by hand
 
+You need three processes against the same database: the web app, the worker, and the smoke script. The port is arbitrary (3875 below); just keep `NEXTAUTH_URL` and `SMOKE_BASE_URL` on the same one, and don't use 3847 if `npm run dev` is already on it.
+
+App env, the **same for web and worker**:
+
+| Var | Value |
+|---|---|
+| `DATABASE_URL` | the DB to test (migrated with `npm run db:migrate`) |
+| `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `NEXTAUTH_URL=http://localhost:3875` | web only needs these, harmless for the worker |
+| `ASYNC_PDF_ENABLED=true` | without it `pdf-async` returns 400 "Async PDF generation is not enabled" |
+| `STORAGE_DRIVER=local` (or `s3` with the `S3_*` vars) | |
+| `STORAGE_LOCAL_PATH=/tmp/platen-smoke-storage` | an **absolute** path shared by web and worker. The default `.storage` is relative to each process's working directory, and the worker writes the PDF that the web app serves at `/api/storage/…` |
+
 ```sh
-SMOKE_BASE_URL=http://localhost:3875 \
-SMOKE_USER_EMAIL=smoke@example.test SMOKE_USER_PASSWORD='…' npm run smoke
+# 1. smoke tenant (needs only the migrated DB). SMOKE_USER_PASSWORD must be at least 12 characters.
+export SMOKE_USER_EMAIL=smoke@example.test SMOKE_USER_PASSWORD="$(openssl rand -base64 24)"
+DATABASE_URL=… npm run smoke:tenant
+
+# 2. web (terminal A, app env exported)
+npm run build && node node_modules/next/dist/bin/next start -p 3875
+
+# 3. worker (terminal B, same app env). The worker is src/worker/index.ts, bundled to dist/worker.js.
+npm run build:worker && node dist/worker.js
+
+# 4. smoke (terminal C)
+SMOKE_BASE_URL=http://localhost:3875 npm run smoke
 ```
 
-The app needs `ASYNC_PDF_ENABLED=true` and a running worker. Until `src/worker.ts` exists (deploy-plan §11), nothing calls `startWorker()`, so step 3 fails with "still 'pending' … is the worker running?". That is the correct result. A worker must call `registerAllHandlers()` before `startWorker()`, or jobs fail with "No handler registered for job type: pdf.render".
+Without a running worker, step 3 of the check fails with "still 'pending' … is the worker running?", which is the correct result. The worker registers its handlers in `src/worker/boot.ts` (`bootWorker()` calls `registerAllHandlers()` before `startWorker()`), so "No handler registered for job type: pdf.render" means something other than `dist/worker.js` is claiming jobs.

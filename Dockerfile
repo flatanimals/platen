@@ -1,6 +1,8 @@
 # Platen: one image, two process groups.
 #   web (default):  docker run -p 3847:3847 platen
-#   worker:         docker run platen node dist/worker.js     (= npm run worker)
+#   worker:         docker run platen node dist/worker.js
+#   Run node directly (not `npm run worker`): npm 9+ doesn't reliably forward SIGTERM, so the
+#   worker's graceful drain would never run.
 # Chromium (headless shell) is installed by the same Playwright version as
 # node_modules, so browser and library always match.
 
