@@ -1,5 +1,5 @@
 import { hash } from "bcryptjs";
-import postgres from "postgres";
+import { createPgClient } from "../src/db/connection";
 
 /**
  * Test-only: put a seeded user's password back by writing a fresh bcrypt hash
@@ -17,7 +17,7 @@ export async function resetSeedUserPassword(email: string, password: string): Pr
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is required to reset a seed user's password");
 
-  const sql = postgres(url, { max: 1 });
+  const sql = createPgClient(url, { max: 1 });
   try {
     const passwordHash = await hash(password, 12);
     const rows = await sql`

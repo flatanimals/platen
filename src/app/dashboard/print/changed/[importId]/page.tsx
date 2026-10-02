@@ -94,6 +94,7 @@ export default async function PrintChangedPage({
 
   const baselineDate = lastProject
     ? lastProject.createdAt.toLocaleDateString("en-US", {
+        timeZone: "America/New_York",
         month: "short",
         day: "numeric",
       })

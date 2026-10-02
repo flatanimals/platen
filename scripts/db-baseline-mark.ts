@@ -16,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import postgres from "postgres";
+import { createPgClient } from "../src/db/connection";
 
 const MIGRATIONS_DIR = path.resolve(__dirname, "..", "drizzle");
 const SCHEMA = "drizzle";
@@ -42,7 +42,7 @@ async function main() {
   const hash = createHash("sha256").update(sqlText).digest("hex");
   const snapshot = JSON.parse(readFileSync(path.join(MIGRATIONS_DIR, "meta/0000_snapshot.json"), "utf8")) as Snapshot;
 
-  const sql = postgres(url, { max: 1, onnotice: () => undefined });
+  const sql = createPgClient(url, { max: 1, onnotice: () => undefined });
   try {
     // 1. Already marked?
     const [{ exists: hasTable }] = await sql<{ exists: boolean }[]>`

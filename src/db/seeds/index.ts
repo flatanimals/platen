@@ -7,7 +7,7 @@
  */
 
 import { drizzle, PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { createPgClient } from "../connection";
 import * as schema from "../schema";
 import { sql } from "drizzle-orm";
 
@@ -28,7 +28,7 @@ if (!connectionString) {
   process.exit(1);
 }
 
-const client = postgres(connectionString);
+const client = createPgClient(connectionString);
 const db: DrizzleClient = drizzle(client, { schema });
 
 const tenants: TenantSeed[] = [

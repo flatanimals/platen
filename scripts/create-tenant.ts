@@ -15,7 +15,7 @@
  * src/lib/tenant-onboarding.ts (unit tested).
  */
 import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { createPgClient } from "../src/db/connection";
 import { eq, sql } from "drizzle-orm";
 import { hash } from "bcryptjs";
 import * as schema from "../src/db/schema";
@@ -44,7 +44,7 @@ async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new TenantError("DATABASE_URL is not set");
 
-  const client = postgres(url, { max: 1, onnotice: () => {} });
+  const client = createPgClient(url, { max: 1, onnotice: () => {} });
   const db = drizzle(client, { schema });
   try {
     const result = await db.transaction(async (tx) => {

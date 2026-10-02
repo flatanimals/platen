@@ -13,7 +13,7 @@
  * It refuses to touch a user that belongs to any other tenant, and demo seed logins.
  */
 import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { createPgClient } from "../src/db/connection";
 import { and, eq } from "drizzle-orm";
 import { hash } from "bcryptjs";
 import * as schema from "../src/db/schema";
@@ -38,7 +38,7 @@ async function main() {
   if (/@demo\.platen\.app$/.test(email)) throw new Error(`${email} is a demo seed login; pick a dedicated smoke address`);
   if (password.length < 12) throw new Error("SMOKE_USER_PASSWORD must be at least 12 characters");
 
-  const client = postgres(url, { max: 1 });
+  const client = createPgClient(url, { max: 1 });
   const db = drizzle(client, { schema });
   try {
     const summary = await db.transaction(async (tx) => {
