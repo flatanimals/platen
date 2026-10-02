@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { notFoundForInvalidIds } from "@/lib/route-ids";
 import { db } from "@/db";
 import { packages, brands } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -76,6 +77,10 @@ export async function GET(request: NextRequest) {
     const accountId = (session.user as any).accountId;
     const { searchParams } = new URL(request.url);
     const brandId = searchParams.get("brandId");
+    if (brandId) {
+      const invalidId = notFoundForInvalidIds(brandId);
+      if (invalidId) return invalidId;
+    }
 
     let allPackages;
     if (brandId) {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { isUuid } from "@/lib/import-history";
+import { notFoundForInvalidIds } from "@/lib/route-ids";
 import { db } from "@/db";
 import { imports, importPriceChanges, projects, projectItems, items, customers } from "@/db/schema";
 import { eq, and, inArray, like } from "drizzle-orm";
@@ -25,13 +25,11 @@ export async function POST(
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const invalidId = notFoundForInvalidIds(params.id);
+    if (invalidId) return invalidId;
 
     const accountId = (session.user as any).accountId;
     const importId = params.id;
-    // A pruned or junk id is a plain 404, never a Postgres uuid error (#55 history).
-    if (!isUuid(importId)) {
-      return NextResponse.json({ error: "Import not found" }, { status: 404 });
-    }
 
     const importRecord = await db.query.imports.findFirst({
       where: and(eq(imports.id, importId), eq(imports.accountId, accountId)),

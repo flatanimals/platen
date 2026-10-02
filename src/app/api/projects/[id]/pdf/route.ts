@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { notFoundForInvalidIds } from "@/lib/route-ids";
 import { loadProjectTags } from "@/lib/projects/project-tags";
 import { generatePDF, getTemplate, getTheme, DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID, type ThemeId, type ColorPresetId, getColorPreset } from "@/lib/pdf";
 
@@ -12,6 +13,8 @@ export async function GET(
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const invalidId = notFoundForInvalidIds(params.id);
+    if (invalidId) return invalidId;
 
     const accountId = (session.user as any).accountId;
 

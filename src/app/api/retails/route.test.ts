@@ -9,7 +9,7 @@ vi.mock("@/lib/skin", () => ({ getSkin: (...a: unknown[]) => getSkin(...a) }));
 
 import { GET } from "./route";
 
-const req = () => new NextRequest("http://localhost/api/retails?customerId=cust-1");
+const req = () => new NextRequest("http://localhost/api/retails?customerId=11111111-1111-4111-8111-111111111111");
 
 beforeEach(() => {
   vi.clearAllMocks();

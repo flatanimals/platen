@@ -11,6 +11,10 @@ import { NextRequest } from "next/server";
 
 const ACCOUNT_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const ACCOUNT_B = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+// Job ids are uuids (the route 404s anything else before looking it up).
+const JOB_A = "0000000a-0000-4000-8000-00000000000a";
+const JOB_B = "0000000b-0000-4000-8000-00000000000b";
+const JOB_ORPHAN = "0000000c-0000-4000-8000-00000000000c";
 
 const authMock = vi.fn();
 vi.mock("@/lib/auth", () => ({ auth: () => authMock() }));
@@ -82,8 +86,8 @@ beforeAll(async () => {
   resetStorage();
   await getStorage().put(keyA, Buffer.from("A!!"));
   await getStorage().put(keyB, Buffer.from("B!!"));
-  jobsById.set("job-a", makeJob("job-a", ACCOUNT_A, keyA));
-  jobsById.set("job-b", makeJob("job-b", ACCOUNT_B, keyB));
+  jobsById.set(JOB_A, makeJob(JOB_A, ACCOUNT_A, keyA));
+  jobsById.set(JOB_B, makeJob(JOB_B, ACCOUNT_B, keyB));
 });
 
 afterAll(async () => {
@@ -99,15 +103,15 @@ beforeEach(() => {
 
 describe("GET /api/jobs/[id] tenant isolation", () => {
   it("returns the caller's own job with a download URL", async () => {
-    const res = await jobReq("job-a");
+    const res = await jobReq(JOB_A);
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toMatchObject({ jobId: "job-a", status: "completed" });
+    expect(body).toMatchObject({ jobId: JOB_A, status: "completed" });
     expect(body.downloadUrl).toContain(keyA);
   });
 
   it("returns 404 for another tenant's job and leaks nothing", async () => {
-    const res = await jobReq("job-b");
+    const res = await jobReq(JOB_B);
     expect(res.status).toBe(404);
     const body = await res.json();
     expect(JSON.stringify(body)).not.toContain(ACCOUNT_B);
@@ -115,18 +119,18 @@ describe("GET /api/jobs/[id] tenant isolation", () => {
   });
 
   it("returns 404 for a job with no owning tenant", async () => {
-    jobsById.set("job-orphan", { ...makeJob("job-orphan", ACCOUNT_A, keyA), accountId: null });
-    expect((await jobReq("job-orphan")).status).toBe(404);
+    jobsById.set(JOB_ORPHAN, { ...makeJob(JOB_ORPHAN, ACCOUNT_A, keyA), accountId: null });
+    expect((await jobReq(JOB_ORPHAN)).status).toBe(404);
   });
 
   it("returns 401 when signed out", async () => {
     authMock.mockResolvedValue(null);
-    expect((await jobReq("job-a")).status).toBe(401);
+    expect((await jobReq(JOB_A)).status).toBe(401);
   });
 
   it("is disabled unless ASYNC_PDF_ENABLED=true", async () => {
     delete process.env.ASYNC_PDF_ENABLED;
-    const res = await jobReq("job-a");
+    const res = await jobReq(JOB_A);
     expect(res.status).toBe(400);
   });
 });

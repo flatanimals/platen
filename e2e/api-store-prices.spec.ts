@@ -79,6 +79,52 @@ test.describe.serial("Store prices API (real DB)", () => {
     expect(await pricesFor()).toEqual({ [itemIds[1]]: "3.00" });
   });
 
+  test("a bad price in a bulk save is a 400 and the saved prices are unchanged", async ({ page }) => {
+    await login(page, D.email, D.password);
+    const before = await pricesFor();
+    expect(Object.keys(before).length).toBeGreaterThan(0);
+    const res = await page.request.post("/api/retails", {
+      data: {
+        customerId: customer,
+        prices: [
+          { itemId: itemIds[0], price: "4.00" },
+          { itemId: itemIds[1], price: "abc" },
+        ],
+      },
+    });
+    expect(res.status()).toBe(400);
+    const body = await res.json();
+    expect(body.error).toMatch(/Nothing was saved/);
+    expect(body.invalidPrices.map((p: any) => p.itemId)).toEqual([itemIds[1]]);
+    expect(await pricesFor()).toEqual(before);
+  });
+
+  test("an item listed twice in a bulk save is a 400 and the saved prices are unchanged", async ({ page }) => {
+    await login(page, D.email, D.password);
+    const before = await pricesFor();
+    const res = await page.request.post("/api/retails", {
+      data: {
+        customerId: customer,
+        prices: [
+          { itemId: itemIds[0], price: "4.00" },
+          { itemId: itemIds[0], price: "5.00" },
+        ],
+      },
+    });
+    expect(res.status()).toBe(400);
+    expect((await res.json()).duplicateItemIds).toEqual([itemIds[0]]);
+    expect(await pricesFor()).toEqual(before);
+  });
+
+  test("bulk save stores importer-normalized prices", async ({ page }) => {
+    await login(page, D.email, D.password);
+    const res = await page.request.post("/api/retails", {
+      data: { customerId: customer, prices: [{ itemId: itemIds[1], price: "$3.00" }] },
+    });
+    expect(res.status()).toBe(200);
+    expect(await pricesFor()).toEqual({ [itemIds[1]]: "3.00" });
+  });
+
   test("DELETE removes one price; a second DELETE is 404", async ({ page }) => {
     await login(page, D.email, D.password);
     const [row] = await sql`select id from retails where customer_id = ${customer} limit 1`;

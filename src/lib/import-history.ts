@@ -80,10 +80,8 @@ export function toHistoryRows(
   }));
 }
 
-/** UUID shape check, so a junk review URL shows the cleared state instead of a Postgres error. */
-export function isUuid(s: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
-}
+/** UUID shape check (shared helper, src/lib/route-ids.ts). */
+export { isUuid } from "@/lib/route-ids";
 
 export const PRUNED_IMPORT_MESSAGE =
   "This import is older than your last 10 and was cleared. Import again to review changes.";

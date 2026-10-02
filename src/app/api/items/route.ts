@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { parsePrice } from "@/lib/price";
 import { db } from "@/db";
 import { items, packages } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -32,7 +33,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, sku, price, description, packageId, externalId } = parsed.data;
+    const { name, sku, description, packageId, externalId } = parsed.data;
+    // Same parser as the CSV importer: "$8.00" and "1,234.50" are fine,
+    // negative or non-numeric prices are a 400 (never a DB error).
+    const priceResult = parsePrice(parsed.data.price);
+    if (!priceResult.ok) {
+      return NextResponse.json(
+        { error: priceResult.message, details: { formErrors: [], fieldErrors: { price: [priceResult.message] } } },
+        { status: 400 }
+      );
+    }
+    const price = priceResult.value;
 
     if (packageId) {
       const pkg = await db.query.packages.findFirst({

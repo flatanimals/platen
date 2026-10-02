@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { parsePrice } from "@/lib/price";
+import { notFoundForInvalidIds } from "@/lib/route-ids";
 import { db } from "@/db";
 import { items, packages } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -23,6 +25,8 @@ export async function PATCH(
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const invalidId = notFoundForInvalidIds(params.id);
+    if (invalidId) return invalidId;
 
     const accountId = (session.user as any).accountId;
     const body = await request.json();
@@ -33,6 +37,18 @@ export async function PATCH(
         { error: "Invalid input", details: parsed.error.flatten() },
         { status: 400 }
       );
+    }
+
+    // Same parser as the CSV importer (see POST /api/items).
+    if (parsed.data.price !== undefined) {
+      const priceResult = parsePrice(parsed.data.price);
+      if (!priceResult.ok) {
+        return NextResponse.json(
+          { error: priceResult.message, details: { formErrors: [], fieldErrors: { price: [priceResult.message] } } },
+          { status: 400 }
+        );
+      }
+      parsed.data.price = priceResult.value;
     }
 
     if (parsed.data.packageId) {
@@ -101,6 +117,8 @@ export async function DELETE(
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const invalidId = notFoundForInvalidIds(params.id);
+    if (invalidId) return invalidId;
 
     const accountId = (session.user as any).accountId;
 

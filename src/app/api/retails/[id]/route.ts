@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { notFoundForInvalidIds } from "@/lib/route-ids";
 import { db } from "@/db";
 import { retails } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -14,6 +15,8 @@ export async function DELETE(
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const invalidId = notFoundForInvalidIds(params.id);
+    if (invalidId) return invalidId;
 
     const accountId = (session.user as any).accountId;
     if ((await getSkin(accountId)) === "retailer") {
