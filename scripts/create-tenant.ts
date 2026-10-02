@@ -9,6 +9,8 @@
  * (no duplicates) and leaves the password alone unless --reset-password is given.
  * When it creates the user, or resets the password, it prints a random one-time
  * password to stdout exactly once. The password is never written anywhere else.
+ * The owner is flagged must_change_password, so their first sign-in lands on
+ * a "choose your own password" screen until they change it.
  * Any refusal or error prints `TENANT FAIL: <reason>` and exits 1.
  *
  * Modelled on scripts/create-smoke-tenant.ts; validation and decisions live in
@@ -92,6 +94,8 @@ async function main() {
         if (input.resetPassword) {
           password = generateOneTimePassword();
           set.passwordHash = await hash(password, 12);
+          // One-time password: the owner must pick their own on first sign-in.
+          set.mustChangePassword = true;
         }
         if (Object.keys(set).length > 0) {
           await tx
@@ -122,6 +126,7 @@ async function main() {
           passwordHash: await hash(password, 12),
           name: input.ownerName,
           isOwner: true,
+          mustChangePassword: true,
         });
         notes.push(`owner ${input.email} created`);
       }

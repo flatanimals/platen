@@ -11,6 +11,14 @@ import {
   passwordFingerprint,
   WRONG_CURRENT_PASSWORD,
 } from "@/lib/password";
+import {
+  RATE_LIMITED_ERROR,
+  RULES,
+  clientIp,
+  hitLimit,
+  peekLimit,
+  tooManyHeaders,
+} from "@/lib/rate-limit";
 
 /**
  * POST /api/account/password
@@ -20,12 +28,28 @@ import {
  * sign-in uses, applies the signup password rules, stores a new bcrypt hash,
  * and re-issues THIS session. Every other session for the user carries the
  * old password fingerprint and is rejected on its next request.
+ *
+ * Rate limited (429 + Retry-After): 20 attempts per IP per 15 min, and 5 wrong
+ * current passwords per user per 15 min. A successful change also clears
+ * users.must_change_password (one-time password from tenant:create).
  */
 export async function POST(request: NextRequest) {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const ipState = await hitLimit(RULES.passwordIp, clientIp(request.headers));
+    const failState = ipState.allowed ? await peekLimit(RULES.passwordFailUser, userId) : ipState;
+    if (!ipState.allowed || !failState.allowed) {
+      const state = !ipState.allowed ? ipState : failState;
+      return NextResponse.json({ error: RATE_LIMITED_ERROR }, { status: 429, headers: tooManyHeaders(state) });
+    }
+  } catch (error) {
+    console.error("Change password: rate limit check failed:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 
   let body: unknown;
@@ -55,13 +79,14 @@ export async function POST(request: NextRequest) {
 
     const ok = await compare(currentPassword, user.passwordHash);
     if (!ok) {
+      await hitLimit(RULES.passwordFailUser, user.id);
       return NextResponse.json({ error: WRONG_CURRENT_PASSWORD }, { status: 400 });
     }
 
     const passwordHash = await hash(newPassword, BCRYPT_COST);
     await db
       .update(users)
-      .set({ passwordHash, updatedAt: new Date() })
+      .set({ passwordHash, mustChangePassword: false, updatedAt: new Date() })
       .where(eq(users.id, user.id));
 
     // Keep the caller signed in: re-issue their JWT with the new fingerprint.

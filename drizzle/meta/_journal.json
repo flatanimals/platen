@@ -15,6 +15,13 @@
       "when": 1790826475438,
       "tag": "0001_stable_tag_order",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790980422291,
+      "tag": "0002_auth_hardening",
+      "breakpoints": true
     }
   ]
 }

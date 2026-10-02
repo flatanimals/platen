@@ -21,9 +21,25 @@ export async function resetSeedUserPassword(email: string, password: string): Pr
   try {
     const passwordHash = await hash(password, 12);
     const rows = await sql`
-      UPDATE users SET password_hash = ${passwordHash}, updated_at = now()
+      UPDATE users SET password_hash = ${passwordHash}, must_change_password = false, updated_at = now()
       WHERE email = ${email}
       RETURNING id`;
+    if (rows.length !== 1) throw new Error(`seed user ${email} not found`);
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Test-only: flag a seeded demo user as holding a one-time password (as tenant:create does). */
+export async function setSeedUserMustChangePassword(email: string, value: boolean): Promise<void> {
+  if (!email.endsWith("@demo.platen.app")) {
+    throw new Error(`setSeedUserMustChangePassword only touches seeded demo users, not ${email}`);
+  }
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is required");
+  const sql = createPgClient(url, { max: 1 });
+  try {
+    const rows = await sql`UPDATE users SET must_change_password = ${value} WHERE email = ${email} RETURNING id`;
     if (rows.length !== 1) throw new Error(`seed user ${email} not found`);
   } finally {
     await sql.end();

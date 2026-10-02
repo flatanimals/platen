@@ -19,8 +19,21 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(),
   name: text("name"),
   isOwner: boolean("is_owner").default(false).notNull(),
+  // Set when Ops issues a one-time password (scripts/create-tenant.ts). The
+  // dashboard shows only the change-password screen until the user picks
+  // their own; POST /api/account/password clears it.
+  mustChangePassword: boolean("must_change_password").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Fixed-window counters for auth rate limits (src/lib/rate-limit.ts). Keys are
+// sha256 hashes of "<bucket>:<email|ip|userId>", so no email or IP is stored.
+// Postgres-backed so the limit holds across Fly machines and restarts.
+export const authRateLimits = pgTable("auth_rate_limits", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).defaultNow().notNull(),
+  count: integer("count").default(0).notNull(),
 });
 
 export const brands = pgTable("brands", {

@@ -6,6 +6,7 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { passwordFingerprint, signInSchema } from "@/lib/password";
 import { checkTokenPasswordVersion } from "@/lib/session-guard";
+import { RULES, clientIp, hitLimit, peekLimit } from "@/lib/rate-limit";
 
 async function lookupPasswordHash(userId: string): Promise<string | null> {
   const row = await db.query.users.findFirst({
@@ -24,7 +25,7 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = signInSchema.safeParse(credentials);
         if (!parsed.success) {
           return null;
@@ -32,17 +33,33 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
 
         const { email, password } = parsed.data;
 
+        // Brute-force guard: only FAILED attempts count (10 per email, 30 per
+        // IP, per 15 min). A locked-out attempt looks like any wrong password,
+        // so the form never reveals whether an email exists.
+        const ip = request?.headers ? clientIp(new Headers(request.headers)) : "unknown";
+        const [byEmail, byIp] = await Promise.all([
+          peekLimit(RULES.signInFailEmail, email),
+          peekLimit(RULES.signInFailIp, ip),
+        ]);
+        if (!byEmail.allowed || !byIp.allowed) {
+          return null;
+        }
+        const fail = async () => {
+          await Promise.all([hitLimit(RULES.signInFailEmail, email), hitLimit(RULES.signInFailIp, ip)]);
+          return null;
+        };
+
         const user = await db.query.users.findFirst({
           where: eq(users.email, email),
         });
 
         if (!user) {
-          return null;
+          return fail();
         }
 
         const passwordMatch = await compare(password, user.passwordHash);
         if (!passwordMatch) {
-          return null;
+          return fail();
         }
 
         return {

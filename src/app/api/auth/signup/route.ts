@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { BCRYPT_COST, passwordSchema } from "@/lib/password";
 import { isSignupEnabled, SIGNUP_DISABLED_ERROR } from "@/lib/signup";
+import { RATE_LIMITED_ERROR, RULES, clientIp, hitLimit, tooManyHeaders } from "@/lib/rate-limit";
 
 // Read SIGNUP_ENABLED per request, never at build time.
 export const dynamic = "force-dynamic";
@@ -24,6 +25,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // 5 signup attempts per IP per hour, counted before reading the body.
+    const limited = await hitLimit(RULES.signupIp, clientIp(request.headers));
+    if (!limited.allowed) {
+      return NextResponse.json({ error: RATE_LIMITED_ERROR }, { status: 429, headers: tooManyHeaders(limited) });
+    }
+
     const body = await request.json();
     const parsed = signupSchema.safeParse(body);
 

@@ -14,6 +14,11 @@ vi.mock("@/db", () => ({
   },
 }));
 vi.mock("bcryptjs", () => ({ hash: vi.fn(async () => "hashed") }));
+const hitLimit = vi.fn(async () => ({ allowed: true, count: 1, retryAfterSec: 0 }));
+vi.mock("@/lib/rate-limit", async (orig) => ({
+  ...(await orig<typeof import("@/lib/rate-limit")>()),
+  hitLimit: (...a: unknown[]) => (hitLimit as any)(...a),
+}));
 
 import { POST } from "./route";
 
@@ -75,6 +80,23 @@ describe("POST /api/auth/signup", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ success: true, user: { id: "user-1" } });
     expect(insert).toHaveBeenCalledTimes(2);
+  });
+
+  it("429 when the IP signup bucket is full, before reading the body", async () => {
+    process.env.SIGNUP_ENABLED = "true";
+    hitLimit.mockResolvedValueOnce({ allowed: false, count: 6, retryAfterSec: 3000 });
+    const res = await POST(signupRequest(validBody));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("3000");
+    expect(findFirst).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it("does not count attempts while signup is off", async () => {
+    process.env.SIGNUP_ENABLED = "false";
+    hitLimit.mockClear();
+    await POST(signupRequest(validBody));
+    expect(hitLimit).not.toHaveBeenCalled();
   });
 
   it("rejects a 7-character password when SIGNUP_ENABLED=true (minimum is 8)", async () => {
