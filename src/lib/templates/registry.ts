@@ -166,7 +166,8 @@ export const SHELF_TEMPLATES: Record<string, ShelfTemplate> = {
 export const DEFAULT_TEMPLATE_ID = "shelf-300";
 
 export function getTemplate(id: string): ShelfTemplate | undefined {
-  return SHELF_TEMPLATES[id];
+  // Own keys only: "__proto__", "constructor", "toString" are not templates.
+  return Object.prototype.hasOwnProperty.call(SHELF_TEMPLATES, id) ? SHELF_TEMPLATES[id] : undefined;
 }
 
 export function getDefaultTemplate(): ShelfTemplate {

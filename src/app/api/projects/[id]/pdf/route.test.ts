@@ -54,6 +54,32 @@ describe("GET /api/projects/[id]/pdf", () => {
     expect(loadProjectTags).not.toHaveBeenCalled();
   });
 
+  it.each(["template=__proto__", "template=constructor", "theme=toString", "theme=__proto__", "colorPreset=nope", "colorPreset=__proto__"])(
+    "400 (not 500) for %s, nothing loaded or rendered",
+    async (q) => {
+      const res = await call(`?${q}`);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/^Invalid (template|theme|color preset): /);
+      expect(loadProjectTags).not.toHaveBeenCalled();
+      expect(generatePDF).not.toHaveBeenCalled();
+    }
+  );
+
+  it("a header-injection colorPreset is a 400, never echoed into Content-Disposition", async () => {
+    const res = await call(`?colorPreset=${encodeURIComponent('a"; filename=evil.html; x="')}`);
+    expect(res.status).toBe(400);
+    expect(res.headers.get("Content-Disposition")).toBeNull();
+    expect(generatePDF).not.toHaveBeenCalled();
+  });
+
+  it("filename only ever holds [A-Za-z0-9_-] plus the .pdf dot", async () => {
+    for (const preset of Object.keys(COLOR_PRESETS)) {
+      const res = await call(`?colorPreset=${preset}`);
+      const cd = res.headers.get("Content-Disposition")!;
+      expect(cd).toMatch(/^attachment; filename="[A-Za-z0-9_-]+_tags\.pdf"$/);
+    }
+  });
+
   it("loads the project scoped to the session's account (tenant isolation)", async () => {
     await call();
     expect(loadProjectTags).toHaveBeenCalledWith(PROJECT, "acc-1");

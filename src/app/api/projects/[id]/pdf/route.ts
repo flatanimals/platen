@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { notFoundForInvalidIds } from "@/lib/route-ids";
 import { loadProjectTags } from "@/lib/projects/project-tags";
-import { generatePDF, getTemplate, getTheme, DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID, type ThemeId, type ColorPresetId, getColorPreset } from "@/lib/pdf";
+import { generatePDF } from "@/lib/pdf";
+import { parsePdfParams } from "@/lib/templates/pdf-params";
 
 export async function GET(
   request: NextRequest,
@@ -19,27 +20,12 @@ export async function GET(
     const accountId = (session.user as any).accountId;
 
     const { searchParams } = new URL(request.url);
-    const templateId = searchParams.get("template") ?? DEFAULT_TEMPLATE_ID;
-    const themeId = (searchParams.get("theme") ?? DEFAULT_THEME_ID) as ThemeId;
-    const colorPresetId = (searchParams.get("colorPreset") ?? "default") as ColorPresetId;
-
-    const template = getTemplate(templateId);
-    if (!template) {
-      return NextResponse.json(
-        { error: `Invalid template: ${templateId}` },
-        { status: 400 }
-      );
+    const pdfParams = parsePdfParams(searchParams);
+    if (!pdfParams.ok) {
+      return NextResponse.json({ error: pdfParams.error }, { status: 400 });
     }
+    const { templateId, themeId, colorPresetId, colorPreset } = pdfParams;
 
-    const theme = getTheme(themeId);
-    if (!theme) {
-      return NextResponse.json(
-        { error: `Invalid theme: ${themeId}` },
-        { status: 400 }
-      );
-    }
-
-    const colorPreset = getColorPreset(colorPresetId);
     const loaded = await loadProjectTags(params.id, accountId);
 
     if (!loaded) {
@@ -61,7 +47,10 @@ export async function GET(
     const pdfBuffer = await generatePDF(items, project.name, { templateId, themeId });
 
     const colorSuffix = colorPresetId !== "default" ? `_${colorPresetId}` : "";
-    const filename = `${project.name.replace(/[^a-z0-9]/gi, "_")}_${templateId}_${themeId}${colorSuffix}_tags.pdf`;
+    // Every part is reduced to [A-Za-z0-9_-] so nothing can break out of the
+    // quoted header value (the ids are already registry keys; belt and braces).
+    const safe = (s: string) => s.replace(/[^a-z0-9-]/gi, "_");
+    const filename = `${project.name.replace(/[^a-z0-9]/gi, "_")}_${safe(templateId)}_${safe(themeId)}${safe(colorSuffix)}_tags.pdf`;
 
     return new NextResponse(new Uint8Array(pdfBuffer), {
       status: 200,

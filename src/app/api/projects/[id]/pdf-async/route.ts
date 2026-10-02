@@ -11,7 +11,7 @@ import {
   ASYNC_PDF_DISABLED_ERROR,
   type PdfRenderPayload,
 } from "@/lib/jobs";
-import { DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID } from "@/lib/pdf";
+import { parsePdfParams } from "@/lib/templates/pdf-params";
 
 export async function POST(
   request: NextRequest,
@@ -35,9 +35,12 @@ export async function POST(
     const accountId = (session.user as any).accountId;
 
     const { searchParams } = new URL(request.url);
-    const templateId = searchParams.get("template") ?? DEFAULT_TEMPLATE_ID;
-    const themeId = searchParams.get("theme") ?? DEFAULT_THEME_ID;
-    const colorPresetId = searchParams.get("colorPreset") ?? "default";
+    // Same validation as the sync route, before anything is queued.
+    const pdfParams = parsePdfParams(searchParams);
+    if (!pdfParams.ok) {
+      return NextResponse.json({ error: pdfParams.error }, { status: 400 });
+    }
+    const { templateId, themeId, colorPresetId } = pdfParams;
 
     const project = await db.query.projects.findFirst({
       where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),

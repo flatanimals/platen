@@ -206,6 +206,7 @@ export {
   getThemeIds,
   type ColorPresetId,
   getColorPreset,
+  isColorPresetId,
   getAllColorPresets,
   getImageFallbackConfig,
 } from "@/lib/templates/themes";

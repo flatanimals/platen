@@ -81,6 +81,25 @@ describe("POST /api/projects/[id]/pdf-async", () => {
     expect(meta).toEqual({ accountId: "acc-1", userId: "u1" });
   });
 
+  it.each([
+    "template=nope",
+    "template=__proto__",
+    "theme=constructor",
+    "theme=nope",
+    "colorPreset=nope",
+    `colorPreset=${encodeURIComponent('a"; filename=evil.html; x="')}`,
+  ])("400 for %s, nothing queued", async (q) => {
+    const res = await call(`?${q}`);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/^Invalid (template|theme|color preset): /);
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("queues validated non-default params as given", async () => {
+    await call("?template=shelf-300&theme=standard-split&colorPreset=sale-red");
+    expect(enqueue.mock.calls[0][1]).toMatchObject({ templateId: "shelf-300", themeId: "standard-split", colorPresetId: "sale-red" });
+  });
+
   it("500 when enqueue fails", async () => {
     enqueue.mockRejectedValue(new Error("db down"));
     expect((await call()).status).toBe(500);

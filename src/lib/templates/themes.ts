@@ -176,7 +176,8 @@ export const TAG_THEMES: Record<ThemeId, TagTheme> = {
 export const DEFAULT_THEME_ID: ThemeId = "standard-split";
 
 export function getTheme(id: string): TagTheme | undefined {
-  return TAG_THEMES[id as ThemeId];
+  // Own keys only: "__proto__", "constructor", "toString" are not themes.
+  return Object.prototype.hasOwnProperty.call(TAG_THEMES, id) ? TAG_THEMES[id as ThemeId] : undefined;
 }
 
 export function getDefaultTheme(): TagTheme {
@@ -306,8 +307,12 @@ export const COLOR_PRESETS: Record<ColorPresetId, ColorPreset> = {
   },
 };
 
+export function isColorPresetId(id: string): id is ColorPresetId {
+  return Object.prototype.hasOwnProperty.call(COLOR_PRESETS, id);
+}
+
 export function getColorPreset(id: ColorPresetId): ColorPreset {
-  return COLOR_PRESETS[id] ?? COLOR_PRESETS.default;
+  return isColorPresetId(id) ? COLOR_PRESETS[id] : COLOR_PRESETS.default;
 }
 
 export function getAllColorPresets(): ColorPreset[] {
