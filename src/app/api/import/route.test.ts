@@ -14,17 +14,19 @@ vi.mock("@/lib/auth", () => ({
   auth: async () => ({ user: { id: "user-a", accountId: ACCOUNT } }),
 }));
 
-const { written, transaction } = vi.hoisted(() => ({
+const { written, transaction, existing, updates } = vi.hoisted(() => ({
   written: [] as { table: unknown; values: Record<string, unknown> }[],
   transaction: vi.fn(),
+  existing: { brands: [] as Record<string, unknown>[], packages: [] as Record<string, unknown>[] },
+  updates: [] as { table: unknown; values: Record<string, unknown> }[],
 }));
 
 vi.mock("@/db", () => {
   let nextId = 1;
   const tx = {
     query: {
-      brands: { findMany: async () => [] },
-      packages: { findMany: async () => [] },
+      brands: { findMany: async () => existing.brands },
+      packages: { findMany: async () => existing.packages },
       items: { findMany: async () => [] },
     },
     insert: (table: unknown) => ({
@@ -34,14 +36,19 @@ vi.mock("@/db", () => {
         return { returning: async () => [row], then: (ok: (v: unknown) => void) => ok(undefined) };
       },
     }),
-    update: () => ({ set: () => ({ where: async () => undefined }) }),
+    update: (table: unknown) => ({
+      set: (values: Record<string, unknown>) => {
+        updates.push({ table, values });
+        return { where: async () => undefined };
+      },
+    }),
   };
   transaction.mockImplementation(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx));
   return { db: { transaction } };
 });
 
 import { POST } from "./route";
-import { items as itemsTable, packages as packagesTable } from "@/db/schema";
+import { items as itemsTable, packages as packagesTable, brands as brandsTable } from "@/db/schema";
 
 function request(csv: string, action: "preview" | "import") {
   const form = new FormData();
@@ -64,6 +71,9 @@ const PLATEN_HEADER = "brand_name,package_name,item_name,item_sku,item_price";
 
 beforeEach(() => {
   written.length = 0;
+  updates.length = 0;
+  existing.brands = [];
+  existing.packages = [];
   transaction.mockClear();
 });
 
@@ -346,5 +356,51 @@ qa-blank,QA Blank,QA Goods,active,QA-OB-6,,8.00`;
       ["QA-OB-5", null],
       ["QA-OB-6", null],
     ]);
+  });
+});
+
+describe("import summary: created vs genuinely updated brands and packages", () => {
+  const HEADER = "brand_name,brand_description,manufacturer_name,package_name,package_size,package_unit,item_name,item_sku,item_price";
+
+  it("a brand created earlier in the same import is not counted as updated", async () => {
+    const csv = `${HEADER}
+Sierra Nevada,,,6pk,12,oz,Pale Ale,SN-1,10.99
+Sierra Nevada,Chico CA brewery,Sierra Nevada Brewing Co,6pk,12,oz,Torpedo,SN-2,11.99
+Sierra Nevada,Chico CA brewery,,12pk,12,oz,Hazy Little Thing,SN-3,19.99`;
+    const res = await call(csv, "import");
+    expect(res.status).toBe(200);
+    expect(res.body.result.brands).toEqual({ created: 1, updated: 0 });
+    expect(res.body.result.packages).toEqual({ created: 2, updated: 0 });
+  });
+
+  it("an existing brand changed by several rows counts once; unchanged values don't count", async () => {
+    existing.brands = [
+      { id: "b-old", name: "Bell's", description: "Kalamazoo", manufacturerName: null },
+      { id: "b-same", name: "Stone", description: "Escondido", manufacturerName: null },
+    ];
+    const csv = `${HEADER}
+Bell's,Comstock MI,,6pk,12,oz,Two Hearted,BL-1,10.49
+Bell's,Comstock MI,Bell's Brewery Inc,6pk,12,oz,Oberon,BL-2,10.49
+Stone,Escondido,,6pk,12,oz,IPA,ST-1,10.99`;
+    const res = await call(csv, "import");
+    expect(res.status).toBe(200);
+    expect(res.body.result.brands).toEqual({ created: 0, updated: 1 });
+    // Bell's written twice (description, then manufacturer); Stone never.
+    const brandUpdates = updates.filter((u) => u.table === brandsTable).map((u) => u.values);
+    expect(brandUpdates).toHaveLength(2);
+    expect(brandUpdates[0]).toMatchObject({ description: "Comstock MI" });
+    expect(brandUpdates[1]).toMatchObject({ manufacturerName: "Bell's Brewery Inc" });
+    expect(brandUpdates[1]).not.toHaveProperty("description");
+  });
+
+  it("an existing package changed by rows counts once", async () => {
+    existing.brands = [{ id: "b-old", name: "Bell's", description: null, manufacturerName: null }];
+    existing.packages = [{ id: "p-old", brandId: "b-old", name: "6pk", size: "12", unit: null, description: null }];
+    const csv = `${HEADER}
+Bell's,,,6pk,12,oz,Two Hearted,BL-1,10.49
+Bell's,,,6pk,12,oz,Oberon,BL-2,10.49`;
+    const res = await call(csv, "import");
+    expect(res.body.result.packages).toEqual({ created: 0, updated: 1 });
+    expect(updates.filter((u) => u.table === packagesTable)).toHaveLength(1);
   });
 });

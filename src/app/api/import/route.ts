@@ -26,6 +26,8 @@ interface PriceChange {
   itemId: string;
   oldPrice: string;
   newPrice: string;
+  /** CSV row number (header = row 1); keeps print order = CSV order. */
+  rowIndex: number;
 }
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -627,7 +629,7 @@ async function performShopifyImport(
   };
 
   const priceChanges: PriceChange[] = [];
-  const newItems: { itemId: string; price: string }[] = [];
+  const newItems: { itemId: string; price: string; rowIndex: number }[] = [];
 
   const brandCache = new Map<string, string>();
   const packageCache = new Map<string, string>();
@@ -750,6 +752,7 @@ async function performShopifyImport(
             itemId: existingItem.id,
             oldPrice,
             newPrice,
+            rowIndex: row.rowNumber,
           });
         }
       } else {
@@ -768,7 +771,7 @@ async function performShopifyImport(
           })
           .returning();
         itemCache.set(skuLower, { id: newItem.id, price: raw.item_price.trim() });
-        newItems.push({ itemId: newItem.id, price: raw.item_price.trim() });
+        newItems.push({ itemId: newItem.id, price: raw.item_price.trim(), rowIndex: row.rowNumber });
         result.items.created++;
       }
     }
@@ -799,6 +802,7 @@ async function performShopifyImport(
         itemId: pc.itemId,
         oldPrice: pc.oldPrice,
         newPrice: pc.newPrice,
+        rowIndex: pc.rowIndex,
       })),
       ...newItems.map((n) => ({
         importId: importRecord.id,
@@ -806,6 +810,7 @@ async function performShopifyImport(
         oldPrice: null,
         newPrice: n.price || "0",
         isNew: true,
+        rowIndex: n.rowIndex,
       })),
     ]);
   }
@@ -830,7 +835,7 @@ async function performImport(
   };
 
   const priceChanges: PriceChange[] = [];
-  const newItems: { itemId: string; price: string }[] = [];
+  const newItems: { itemId: string; price: string; rowIndex: number }[] = [];
   const validRows = rows.filter((r) => r.errors.length === 0 && r.duplicateOfRow === undefined);
 
   const brandCache = new Map<string, string>();
@@ -839,8 +844,20 @@ async function performImport(
   const existingBrands = await tx.query.brands.findMany({
     where: eq(brands.accountId, accountId),
   });
+  // Summary counts (#import summary): a brand/package counts as "updated" at
+  // most once per import, only if it existed before this import and a field
+  // really changed. One created earlier in this same import never counts as
+  // updated, even when a later row adds a description.
+  const brandFields = new Map<string, { description: string | null; manufacturerName: string | null }>();
+  const packageFields = new Map<string, { size: string | null; unit: string | null; description: string | null }>();
+  const createdBrandIds = new Set<string>();
+  const updatedBrandIds = new Set<string>();
+  const createdPackageIds = new Set<string>();
+  const updatedPackageIds = new Set<string>();
+
   for (const b of existingBrands) {
     brandCache.set(b.name.toLowerCase().trim(), b.id);
+    brandFields.set(b.id, { description: b.description, manufacturerName: b.manufacturerName });
   }
 
   const existingPackages = await tx.query.packages.findMany({
@@ -848,6 +865,7 @@ async function performImport(
   });
   for (const p of existingPackages) {
     packageCache.set(`${p.brandId}|${p.name.toLowerCase().trim()}`, p.id);
+    packageFields.set(p.id, { size: p.size, unit: p.unit, description: p.description });
   }
 
   const existingItems = await tx.query.items.findMany({
@@ -870,19 +888,21 @@ async function performImport(
       const existingBrandId = brandCache.get(brandNameLower);
 
       if (existingBrandId) {
-        const updateData: Record<string, string | null> = {};
-        if (raw.brand_description.trim()) {
-          updateData.description = raw.brand_description.trim();
-        }
-        if (raw.manufacturer_name.trim()) {
-          updateData.manufacturerName = raw.manufacturer_name.trim();
+        const current = brandFields.get(existingBrandId) ?? { description: null, manufacturerName: null };
+        const updateData: { description?: string; manufacturerName?: string } = {};
+        const description = raw.brand_description.trim();
+        const manufacturerName = raw.manufacturer_name.trim();
+        if (description && description !== current.description) updateData.description = description;
+        if (manufacturerName && manufacturerName !== current.manufacturerName) {
+          updateData.manufacturerName = manufacturerName;
         }
         if (Object.keys(updateData).length > 0) {
           await tx
             .update(brands)
             .set({ ...updateData, updatedAt: new Date() })
             .where(and(eq(brands.id, existingBrandId), eq(brands.accountId, accountId)));
-          result.brands.updated++;
+          brandFields.set(existingBrandId, { ...current, ...updateData });
+          if (!createdBrandIds.has(existingBrandId)) updatedBrandIds.add(existingBrandId);
         }
         brandId = existingBrandId;
       } else {
@@ -897,6 +917,11 @@ async function performImport(
           .returning();
         brandId = newBrand.id;
         brandCache.set(brandNameLower, brandId);
+        brandFields.set(brandId, {
+          description: raw.brand_description.trim() || null,
+          manufacturerName: raw.manufacturer_name.trim() || null,
+        });
+        createdBrandIds.add(brandId);
         result.brands.created++;
       }
     }
@@ -906,22 +931,21 @@ async function performImport(
       const existingPackageId = packageCache.get(packageKey);
 
       if (existingPackageId) {
-        const updateData: Record<string, string | null> = {};
-        if (raw.package_size.trim()) {
-          updateData.size = raw.package_size.trim();
-        }
-        if (raw.package_unit.trim()) {
-          updateData.unit = raw.package_unit.trim();
-        }
-        if (raw.package_description.trim()) {
-          updateData.description = raw.package_description.trim();
-        }
+        const current = packageFields.get(existingPackageId) ?? { size: null, unit: null, description: null };
+        const updateData: { size?: string; unit?: string; description?: string } = {};
+        const size = raw.package_size.trim();
+        const unit = raw.package_unit.trim();
+        const description = raw.package_description.trim();
+        if (size && size !== current.size) updateData.size = size;
+        if (unit && unit !== current.unit) updateData.unit = unit;
+        if (description && description !== current.description) updateData.description = description;
         if (Object.keys(updateData).length > 0) {
           await tx
             .update(packages)
             .set({ ...updateData, updatedAt: new Date() })
             .where(and(eq(packages.id, existingPackageId), eq(packages.accountId, accountId)));
-          result.packages.updated++;
+          packageFields.set(existingPackageId, { ...current, ...updateData });
+          if (!createdPackageIds.has(existingPackageId)) updatedPackageIds.add(existingPackageId);
         }
         packageId = existingPackageId;
       } else {
@@ -938,6 +962,12 @@ async function performImport(
           .returning();
         packageId = newPackage.id;
         packageCache.set(packageKey, packageId);
+        packageFields.set(packageId, {
+          size: raw.package_size.trim() || null,
+          unit: raw.package_unit.trim() || null,
+          description: raw.package_description.trim() || null,
+        });
+        createdPackageIds.add(packageId);
         result.packages.created++;
       }
     }
@@ -970,6 +1000,7 @@ async function performImport(
             itemId: existingItem.id,
             oldPrice,
             newPrice,
+            rowIndex: row.rowNumber,
           });
         }
       } else {
@@ -987,13 +1018,15 @@ async function performImport(
           })
           .returning();
         itemCache.set(skuLower, { id: newItem.id, price: raw.item_price.trim() });
-        newItems.push({ itemId: newItem.id, price: raw.item_price.trim() });
+        newItems.push({ itemId: newItem.id, price: raw.item_price.trim(), rowIndex: row.rowNumber });
         result.items.created++;
       }
     }
   }
 
   progress.rowNumber = 0;
+  result.brands.updated = updatedBrandIds.size;
+  result.packages.updated = updatedPackageIds.size;
   result.priceChanges = priceChanges;
 
   // An import with new items is recorded too, so Print changed can offer them (#55).
@@ -1018,6 +1051,7 @@ async function performImport(
         itemId: pc.itemId,
         oldPrice: pc.oldPrice,
         newPrice: pc.newPrice,
+        rowIndex: pc.rowIndex,
       })),
       ...newItems.map((n) => ({
         importId: importRecord.id,
@@ -1025,6 +1059,7 @@ async function performImport(
         oldPrice: null,
         newPrice: n.price || "0",
         isNew: true,
+        rowIndex: n.rowIndex,
       })),
     ]);
   }

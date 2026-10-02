@@ -1,13 +1,8 @@
 import { auth } from "@/lib/auth";
-import { loadStorePrices } from "@/lib/store-prices";
-import { db } from "@/db";
-import { projects } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
-import { projectItemsOrderBy } from "@/lib/projects/item-order";
+import { loadProjectTags } from "@/lib/projects/project-tags";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ProjectPreviewClient } from "./ProjectPreviewClient";
-import { mapProjectItemsToTags } from "@/lib/templates/tag-data";
 import { getTerms } from "@/lib/skin";
 
 export default async function ProjectPreviewPage({
@@ -18,41 +13,14 @@ export default async function ProjectPreviewPage({
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
   const t = await getTerms(accountId);
+  const loaded = await loadProjectTags(params.id, accountId);
 
-  const project = await db.query.projects.findFirst({
-    where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),
-    with: {
-      projectItems: {
-        orderBy: projectItemsOrderBy,
-        with: {
-          item: {
-            with: {
-              package: {
-                with: {
-                  brand: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      customer: true,
-    },
-  });
-
-  if (!project) {
+  if (!loaded) {
     notFound();
   }
-
-  const itemIds = project.projectItems.map((pi) => pi.itemId);
-
-  const storePrices = await loadStorePrices(project.accountId, project.customerId, itemIds);
-
-  const retailPriceMap = storePrices.priceMap;
+  const { project, itemIds, storePrices, tags } = loaded;
 
   const missingRetailCount = project.customerId ? itemIds.length - storePrices.found : 0;
-
-  const tags = mapProjectItemsToTags(project.projectItems, { retailPriceMap });
 
   return (
     <div>

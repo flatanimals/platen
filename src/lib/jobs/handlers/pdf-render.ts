@@ -1,8 +1,4 @@
-import { db } from "@/db";
-import { loadStorePrices } from "@/lib/store-prices";
-import { projects } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
-import { projectItemsOrderBy } from "@/lib/projects/item-order";
+import { loadProjectTags } from "@/lib/projects/project-tags";
 import {
   generatePDF,
   getTemplate,
@@ -14,7 +10,6 @@ import {
   getColorPreset,
 } from "@/lib/pdf";
 import { getStorage, tenantStorageKey } from "@/lib/storage";
-import { mapProjectItemsToTags } from "@/lib/templates/tag-data";
 import { registerHandler } from "../worker";
 import {
   JOB_TYPES,
@@ -52,34 +47,15 @@ async function handlePdfRender(
   }
 
   const colorPreset = getColorPreset(colorPresetId as ColorPresetId);
+  const loaded = await loadProjectTags(projectId, accountId);
 
-  const project = await db.query.projects.findFirst({
-    where: and(eq(projects.id, projectId), eq(projects.accountId, accountId)),
-    with: {
-      projectItems: {
-        orderBy: projectItemsOrderBy,
-        with: {
-          item: {
-            with: {
-              package: {
-                with: {
-                  brand: true,
-                },
-              },
-            },
-          },
-        },
-      },
-      customer: true,
-    },
-  });
-
-  if (!project) {
+  if (!loaded) {
     return {
       success: false,
       error: "Project not found",
     };
   }
+  const { project, tags: baseTags } = loaded;
 
   if (project.projectItems.length === 0) {
     return {
@@ -88,15 +64,8 @@ async function handlePdfRender(
     };
   }
 
-  const itemIds = project.projectItems.map((pi) => pi.itemId);
-
-  const storePrices = await loadStorePrices(project.accountId, project.customerId, itemIds);
-
-  const retailPriceMap = storePrices.priceMap;
-
-  // Shared mapper: generated SKUs are blanked and default packages hidden,
-  // exactly as in the sync PDF route and the preview.
-  const baseTags = mapProjectItemsToTags(project.projectItems, { retailPriceMap });
+  // Same loader as the sync PDF route and the preview (order, store prices,
+  // tag mapping), so the worker prints exactly what the preview shows.
   const items =
     colorPresetId !== "default"
       ? baseTags.map((tag) => ({ ...tag, colors: colorPreset.colors }))

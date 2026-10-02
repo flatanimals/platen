@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadStorePrices } from "@/lib/store-prices";
 import { auth } from "@/lib/auth";
-import { db } from "@/db";
-import { projects } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
-import { projectItemsOrderBy } from "@/lib/projects/item-order";
+import { loadProjectTags } from "@/lib/projects/project-tags";
 import { generatePDF, getTemplate, getTheme, DEFAULT_TEMPLATE_ID, DEFAULT_THEME_ID, type ThemeId, type ColorPresetId, getColorPreset } from "@/lib/pdf";
-import { mapProjectItemsToTags } from "@/lib/templates/tag-data";
 
 export async function GET(
   request: NextRequest,
@@ -42,31 +37,12 @@ export async function GET(
     }
 
     const colorPreset = getColorPreset(colorPresetId);
+    const loaded = await loadProjectTags(params.id, accountId);
 
-    const project = await db.query.projects.findFirst({
-      where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),
-      with: {
-        projectItems: {
-          orderBy: projectItemsOrderBy,
-          with: {
-            item: {
-              with: {
-                package: {
-                  with: {
-                    brand: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-        customer: true,
-      },
-    });
-
-    if (!project) {
+    if (!loaded) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
+    const { project, tags: baseTags } = loaded;
 
     if (project.projectItems.length === 0) {
       return NextResponse.json(
@@ -75,13 +51,6 @@ export async function GET(
       );
     }
 
-    const itemIds = project.projectItems.map((pi) => pi.itemId);
-
-    const storePrices = await loadStorePrices(project.accountId, project.customerId, itemIds);
-
-    const retailPriceMap = storePrices.priceMap;
-
-    const baseTags = mapProjectItemsToTags(project.projectItems, { retailPriceMap });
     const items = colorPresetId !== "default"
       ? baseTags.map((tag) => ({ ...tag, colors: colorPreset.colors }))
       : baseTags;

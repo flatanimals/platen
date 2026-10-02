@@ -57,7 +57,10 @@ export async function POST(
       return NextResponse.json({ error: "No valid items found" }, { status: 404 });
     }
 
-    const validItemIds = validItems.map((item) => item.id);
+    // Keep the order the items were picked in (the DB returns them in any
+    // order); project_items.position follows this insert order.
+    const found = new Set(validItems.map((item) => item.id));
+    const validItemIds = Array.from(new Set(itemIdsToAdd)).filter((id) => found.has(id));
 
     const insertedItems = await db
       .insert(projectItems)

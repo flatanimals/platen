@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { imports, importPriceChanges, projects, projectItems, items, customers } from "@/db/schema";
 import { eq, and, inArray, like } from "drizzle-orm";
 import { uniqueProjectName } from "@/lib/import-result";
+import { orderByImportRow } from "@/lib/projects/item-order";
 import { z } from "zod";
 import { getTerms } from "@/lib/skin";
 
@@ -123,10 +124,14 @@ export async function POST(
       })
       .returning();
 
+    // Insert lines in CSV row order: project_items.position is a sequence, so
+    // this insert order is the print order (preview, sync PDF, worker PDF).
+    const validIds = new Set(validItems.map((item) => item.id));
+    const orderedItemIds = orderByImportRow(priceChangeRecords).filter((id) => validIds.has(id));
     await db.insert(projectItems).values(
-      validItems.map((item) => ({
+      orderedItemIds.map((itemId) => ({
         projectId: project.id,
-        itemId: item.id,
+        itemId,
         quantity: String(quantity),
       }))
     );

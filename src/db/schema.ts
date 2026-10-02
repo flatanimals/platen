@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, uuid, decimal, boolean, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, uuid, decimal, boolean, uniqueIndex, index, integer, bigserial } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
 export const accounts = pgTable("accounts", {
@@ -138,6 +138,10 @@ export const projectItems = pgTable("project_items", {
     .references(() => items.id, { onDelete: "cascade" }),
   quantity: decimal("quantity", { precision: 10, scale: 0 }).default("1").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  // Line order (src/lib/projects/item-order.ts). A sequence, so a multi-row
+  // INSERT keeps the order of its VALUES list: insert lines in the order they
+  // should print (CSV row order for import projects, selection order for adds).
+  position: bigserial("position", { mode: "number" }).notNull(),
 });
 
 // Relations
@@ -264,6 +268,9 @@ export const importPriceChanges = pgTable("import_price_changes", {
   oldPrice: decimal("old_price", { precision: 10, scale: 2 }),
   newPrice: decimal("new_price", { precision: 10, scale: 2 }).notNull(),
   isNew: boolean("is_new").default(false).notNull(),
+  // CSV row number the change came from (header = row 1). Null for imports
+  // recorded before this column existed.
+  rowIndex: integer("row_index"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   importIdIdx: index("import_price_changes_import_id_idx").on(table.importId),
