@@ -10,7 +10,9 @@ In order, with a 120 s cap on the whole run (`SMOKE_TIMEOUT_MS` overrides it):
 
 1. **Sign-in page.** `GET /signin` returns 200.
 2. **Sign-in.** The real Auth.js Credentials flow: `GET /api/auth/csrf`, then `POST /api/auth/callback/credentials` with the CSRF token, email and password. A session cookie must come back, `/api/auth/session` must name `SMOKE_USER_EMAIL`, and `GET /dashboard` must return 200 rather than redirect to `/signin`.
+   - **Tenant guard, before anything is written.** `GET /api/account` (signed-in only; returns the caller's own `{ account: { id, name } }`) must name exactly the smoke tenant, `SMOKE_TENANT_NAME` from `src/lib/tenant-onboarding.ts`. Any other account fails with `SMOKE FAIL: account '<name>' is not the smoke tenant` and exit 1.
 3. **One PDF through the worker.** Production renders PDFs on the async path (`ASYNC_PDF_ENABLED=true`): the app enqueues a `pdf.render` job and the `worker` process renders it with Chromium and stores it. The script:
+   - second guard: refuses if the account has any project not named `smoke-check…`;
    - creates a throwaway project named `smoke-check <timestamp>` in the smoke tenant and adds the tenant's smoke item;
    - `POST /api/projects/{id}/pdf-async`, then polls `GET /api/jobs/{jobId}` every second until `completed`;
    - downloads the job's `downloadUrl` and checks it is nonzero and starts with `%PDF`;
@@ -23,6 +25,9 @@ On success it prints `PASS` and exits 0. On any failure it prints one line, `SMO
 ```
 SMOKE FAIL: GET /signin returned 502, expected 200
 SMOKE FAIL: sign-in as smoke@… failed (HTTP 302 -> /signin?error=CredentialsSignin&code=credentials, no session cookie)
+SMOKE FAIL: account 'Acme Market' is not the smoke tenant
+SMOKE FAIL: GET /api/account returned 404; cannot confirm this is the smoke tenant
+SMOKE FAIL: smoke@… has 2 non-smoke project(s); refusing to run outside the smoke tenant
 SMOKE FAIL: POST /api/projects/{id}/pdf-async returned 400: Async PDF generation is not enabled
 SMOKE FAIL: PDF job 2ed4… still 'pending' after 110s; is the worker running?
 SMOKE FAIL: PDF job 2ed4… failed: No handler registered for job type: pdf.render
@@ -32,14 +37,18 @@ SMOKE FAIL: PDF job 2ed4… failed: No handler registered for job type: pdf.rend
 
 The smoke check signs in only as a dedicated smoke-test tenant, **never a demo seed login or a real tenant**:
 
-- `SMOKE_USER_EMAIL` / `SMOKE_USER_PASSWORD` must belong to the smoke tenant's user. The script refuses `@demo.platen.app` logins. Before it writes anything it also refuses an account that has any project not named `smoke-check…`, so a real tenant's credentials can't be used by mistake.
+- `SMOKE_USER_EMAIL` / `SMOKE_USER_PASSWORD` must belong to the smoke tenant's user. The script refuses `@demo.platen.app` logins. Before it writes anything it runs two guards, so a real tenant's credentials can't be used by mistake:
+  1. **Account name.** Right after sign-in, `GET /api/account` must return exactly `SMOKE_TENANT_NAME` ("Platen Smoke Test (automated, do not use)", defined in `src/lib/tenant-onboarding.ts` and re-exported by `scripts/create-smoke-tenant.ts`). Anything else, including a freshly onboarded real tenant with zero projects, stops the run with `SMOKE FAIL: account '<name>' is not the smoke tenant`. A non-200 from `/api/account` (for example an app build older than this endpoint) also stops it.
+  2. **No foreign projects.** The account must have no project not named `smoke-check…`.
+
+  The decision logic is in `src/lib/smoke-guard.ts` (unit tests in `smoke-guard.test.ts`).
 - Create the tenant with `npm run smoke:tenant` (needs `DATABASE_URL` plus the same two env vars). It is idempotent: it creates the account **"Platen Smoke Test (automated, do not use)"**, its owner user and one item (SKU `SMOKE-001`) if they're missing, and on every run re-hashes the password. To rotate the secret, update it and rerun. It refuses an email that already belongs to another tenant, and demo logins.
 - Real tenants are created with `npm run tenant:create` ([tenant-onboarding.md](tenant-onboarding.md)), which refuses the smoke tenant's reserved name.
 - **Production never runs the demo seed.** `npm run db:seed` deletes every table's data and creates the five demo tenants. It is for dev and CI databases only.
 
 ### What a run leaves behind
 
-Nothing in any real tenant. The throwaway project is deleted. One `jobs` row and one stored PDF (`tenants/<smoke account id>/pdfs/…`) per run stay in the smoke tenant, because there is no job-delete API. They are scoped to the smoke account like any tenant's data, so no other tenant's projects or job history can see them. If they pile up, prune the smoke account's `jobs` rows and its storage prefix; nothing reads them.
+Nothing in any real tenant: both guards run before the first write. The throwaway project is deleted. One `jobs` row and one stored PDF (`tenants/<smoke account id>/pdfs/…`) per run stay in the smoke tenant, because there is no job-delete API. They are scoped to the smoke account like any tenant's data, so no other tenant's projects or job history can see them. If they pile up, prune the smoke account's `jobs` rows and its storage prefix; nothing reads them.
 
 ## Calling it from CI
 

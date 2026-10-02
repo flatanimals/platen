@@ -9,7 +9,10 @@
  * never a demo or real tenant. Checks, in order:
  *   1. GET /signin returns 200.
  *   2. Auth.js Credentials sign-in (CSRF token, then the callback); /dashboard
- *      returns 200 and is not a redirect to /signin.
+ *      returns 200 and is not a redirect to /signin. Then, before anything is
+ *      written, GET /api/account must name the smoke tenant (SMOKE_TENANT_NAME);
+ *      any other account, including a fresh real tenant with zero projects, is
+ *      refused. The older "no non-smoke projects" check still runs as a second rail.
  *   3. One PDF through the worker, the production path: create a throwaway
  *      project in the smoke tenant, POST /api/projects/{id}/pdf-async, poll
  *      /api/jobs/{id} until completed, download it and check the %PDF magic bytes.
@@ -20,10 +23,12 @@
  * and exits 1. The whole run is capped at SMOKE_TIMEOUT_MS (default 120 s).
  */
 
+import { accountNameRefusal, foreignProjectRefusal, SMOKE_PROJECT_PREFIX } from "../src/lib/smoke-guard";
+
 const TOTAL_TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS || 120_000);
 const REQUEST_TIMEOUT_MS = 30_000;
 const POLL_INTERVAL_MS = 1_000;
-const PROJECT_PREFIX = "smoke-check";
+const PROJECT_PREFIX = SMOKE_PROJECT_PREFIX;
 const startedAt = Date.now();
 
 class SmokeError extends Error {}
@@ -146,24 +151,34 @@ async function checkSignIn() {
     fail(`session is not for ${EMAIL} (got ${sess?.user?.email ?? "no user"})`);
   }
 
+  // Safety rail 1: the session's account must be the smoke tenant, by name.
+  // Checked before anything is created, so a real tenant (even a fresh one with
+  // zero projects) never gains a smoke project, job row or stored PDF.
+  const acctRes = await request("/api/account");
+  if (acctRes.status !== 200) {
+    await acctRes.arrayBuffer();
+    fail(`GET /api/account returned ${acctRes.status}; cannot confirm this is the smoke tenant`);
+  }
+  const { account } = await json<{ account?: { name?: unknown } }>(acctRes, "GET /api/account");
+  const notSmoke = accountNameRefusal(account?.name);
+  if (notSmoke) fail(notSmoke);
+
   const dash = await request("/dashboard");
   await dash.arrayBuffer();
   if (isSigninRedirect(dash)) fail("GET /dashboard redirected to sign-in after signing in");
   if (dash.status !== 200) fail(`GET /dashboard returned ${dash.status}, expected 200`);
-  log(`2/3 signed in as ${EMAIL}; GET /dashboard 200`);
+  log(`2/3 signed in as ${EMAIL} (smoke tenant); GET /dashboard 200`);
 }
 
 async function checkPdf() {
-  // Safety rail: the smoke tenant holds no real work. If the account has any
-  // project that isn't ours, this is not the smoke tenant, so stop before writing.
+  // Safety rail 2 (second check after the account-name guard): the smoke tenant
+  // holds no real work. Any project that isn't ours means stop before writing.
   const list = await json<{ projects?: { id: string; name: string }[] }>(
     await request("/api/projects"),
     "GET /api/projects"
   );
-  const foreign = (list.projects ?? []).filter((p) => !p.name.startsWith(PROJECT_PREFIX));
-  if (foreign.length > 0) {
-    fail(`${EMAIL} has ${foreign.length} non-smoke project(s); refusing to run outside the smoke tenant`);
-  }
+  const foreign = foreignProjectRefusal(EMAIL, list.projects ?? []);
+  if (foreign) fail(foreign);
 
   const itemsRes = await request("/api/items");
   if (itemsRes.status !== 200) fail(`GET /api/items returned ${itemsRes.status}`);
