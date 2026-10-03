@@ -5,15 +5,14 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { passwordFingerprint, signInSchema } from "@/lib/password";
-import { checkTokenPasswordVersion } from "@/lib/session-guard";
+import { refreshSessionToken } from "@/lib/session-guard";
 import { RULES, clientIp, hitLimit, peekLimit } from "@/lib/rate-limit";
 
-async function lookupPasswordHash(userId: string): Promise<string | null> {
-  const row = await db.query.users.findFirst({
+async function lookupSessionUser(userId: string) {
+  return db.query.users.findFirst({
     where: eq(users.id, userId),
-    columns: { passwordHash: true },
+    columns: { passwordHash: true, mustChangePassword: true },
   });
-  return row?.passwordHash ?? null;
 }
 
 
@@ -69,6 +68,7 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
           accountId: user.accountId,
           isOwner: user.isOwner,
           pwv: passwordFingerprint(user.passwordHash),
+          mcp: user.mustChangePassword === true,
         };
       },
     }),
@@ -80,11 +80,14 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
         token.accountId = (user as any).accountId;
         token.isOwner = (user as any).isOwner;
         token.pwv = (user as any).pwv;
+        // must_change_password, read by the API gate in src/middleware.ts.
+        token.mcp = (user as any).mcp === true;
         return token;
       }
       // Sessions die when the user's password changes (except the one that
-      // changed it, which is re-issued via unstable_update + a server proof).
-      return checkTokenPasswordVersion(token, lookupPasswordHash, { trigger, session });
+      // changed it, which is re-issued via unstable_update + a server proof),
+      // and the must_change_password claim is refreshed from the DB.
+      return refreshSessionToken(token, lookupSessionUser, { trigger, session });
     },
     async session({ session, token }) {
       if (token && session.user) {

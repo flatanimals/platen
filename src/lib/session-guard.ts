@@ -37,3 +37,25 @@ export async function checkTokenPasswordVersion<T extends Token>(
   }
   return null;
 }
+
+export type SessionUserLookup = (
+  userId: string
+) => Promise<{ passwordHash: string; mustChangePassword: boolean } | null | undefined>;
+
+/**
+ * The jwt callback for an existing session: one DB read for the password
+ * fingerprint check above and the `mcp` (must_change_password) claim that the
+ * API gate in src/middleware.ts reads. The claim is refreshed every time, so a
+ * re-issued token (e.g. after the password change) carries the current value.
+ */
+export async function refreshSessionToken<T extends Token>(
+  token: T,
+  lookup: SessionUserLookup,
+  opts: { trigger?: string; session?: unknown } = {}
+): Promise<(T & { mcp?: boolean }) | null> {
+  if (typeof token.id !== "string") return token;
+  const row = await lookup(token.id);
+  const next = await checkTokenPasswordVersion(token, async () => row?.passwordHash ?? null, opts);
+  if (!next) return null;
+  return { ...next, mcp: row?.mustChangePassword === true };
+}
