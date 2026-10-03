@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { NoSkuBadge } from "@/components/NoSkuBadge";
 import { getTerms } from "@/lib/skin";
+import { notFoundUnlessUuid } from "@/lib/page-ids";
 
 export default async function CustomerPage({
   params,
@@ -14,6 +15,7 @@ export default async function CustomerPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  notFoundUnlessUuid(params.id);
   const t = await getTerms(accountId);
 
   const customer = await db.query.customers.findFirst({

@@ -4,6 +4,7 @@ import { projects, customers } from "@/db/schema";
 import { eq, and, asc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { EditProjectForm } from "./EditProjectForm";
+import { notFoundUnlessUuid } from "@/lib/page-ids";
 
 export default async function EditProjectPage({
   params,
@@ -12,6 +13,7 @@ export default async function EditProjectPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  notFoundUnlessUuid(params.id);
 
   const project = await db.query.projects.findFirst({
     where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),

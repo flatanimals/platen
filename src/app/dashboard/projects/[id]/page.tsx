@@ -7,6 +7,7 @@ import { projectItemsOrderBy } from "@/lib/projects/item-order";
 import { notFound } from "next/navigation";
 import { ProjectPageClient } from "./ProjectPageClient";
 import { visibleSku } from "@/lib/sku";
+import { notFoundUnlessUuid } from "@/lib/page-ids";
 
 export default async function ProjectPage({
   params,
@@ -15,6 +16,7 @@ export default async function ProjectPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  notFoundUnlessUuid(params.id);
 
   const project = await db.query.projects.findFirst({
     where: and(eq(projects.id, params.id), eq(projects.accountId, accountId)),

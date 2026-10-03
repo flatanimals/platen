@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { PricingEditor } from "./PricingEditor";
 import { getTerms } from "@/lib/skin";
+import { notFoundUnlessUuid } from "@/lib/page-ids";
 
 export default async function CustomerPricingPage({
   params,
@@ -14,6 +15,7 @@ export default async function CustomerPricingPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  notFoundUnlessUuid(params.id);
   const t = await getTerms(accountId);
   if (!t.storePricing) redirect(`/dashboard/customers/${params.id}`);
 

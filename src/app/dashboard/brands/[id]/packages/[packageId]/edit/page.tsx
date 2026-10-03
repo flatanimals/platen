@@ -4,6 +4,7 @@ import { packages, brands } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { EditPackageForm } from "./EditPackageForm";
+import { notFoundUnlessUuid } from "@/lib/page-ids";
 
 export default async function EditPackagePage({
   params,
@@ -12,6 +13,7 @@ export default async function EditPackagePage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  notFoundUnlessUuid(params.id, params.packageId);
 
   const brand = await db.query.brands.findFirst({
     where: and(eq(brands.id, params.id), eq(brands.accountId, accountId)),

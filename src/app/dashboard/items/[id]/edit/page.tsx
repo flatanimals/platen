@@ -4,6 +4,7 @@ import { items, brands, packages } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { EditItemForm } from "./EditItemForm";
+import { notFoundUnlessUuid } from "@/lib/page-ids";
 
 export default async function EditItemPage({
   params,
@@ -12,6 +13,7 @@ export default async function EditItemPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  notFoundUnlessUuid(params.id);
 
   const item = await db.query.items.findFirst({
     where: and(eq(items.id, params.id), eq(items.accountId, accountId)),

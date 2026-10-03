@@ -5,6 +5,7 @@ import { eq, and } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { EditCustomerForm } from "./EditCustomerForm";
 import { getTerms } from "@/lib/skin";
+import { notFoundUnlessUuid } from "@/lib/page-ids";
 
 export default async function EditCustomerPage({
   params,
@@ -13,6 +14,7 @@ export default async function EditCustomerPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  notFoundUnlessUuid(params.id);
   const t = await getTerms(accountId);
 
   const customer = await db.query.customers.findFirst({

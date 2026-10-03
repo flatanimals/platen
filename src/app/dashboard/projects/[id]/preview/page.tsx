@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ProjectPreviewClient } from "./ProjectPreviewClient";
 import { getTerms } from "@/lib/skin";
+import { notFoundUnlessUuid } from "@/lib/page-ids";
 
 export default async function ProjectPreviewPage({
   params,
@@ -12,6 +13,7 @@ export default async function ProjectPreviewPage({
 }) {
   const session = await auth();
   const accountId = (session?.user as any)?.accountId;
+  notFoundUnlessUuid(params.id);
   const t = await getTerms(accountId);
   const loaded = await loadProjectTags(params.id, accountId);
 
