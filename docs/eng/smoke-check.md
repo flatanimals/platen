@@ -1,6 +1,6 @@
 # Post-deploy smoke check
 
-**Owner:** Ops · **Gate:** G4 in [deploy-plan.md](deploy-plan.md) · **Scripts:** `scripts/smoke-prod.ts`, `scripts/create-smoke-tenant.ts`
+**Owner:** Ops · **Gate:** G4 (post-deploy smoke check) · **Scripts:** `scripts/smoke-prod.ts`, `scripts/create-smoke-tenant.ts`
 
 After every deploy, CI runs `npm run smoke` against the live URL. If it exits non-zero, CI rolls the app back to the previous image. The script is host-agnostic: it talks to the app over HTTP only, so it works the same on Fly.io, another host, or `localhost`.
 

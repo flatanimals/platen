@@ -19,7 +19,7 @@ All Platen team writing — product, eng, design — goes here. Do **not** drop 
 1. **One write location.** New doc → correct folder under `platen/docs/`. Update the root `docs/README.md` index when you add something lasting.
 2. **Kebab-case filenames.** Prefer `product-brief.md`, not `Product Brief.md`. Ordered packs may use `01-…`, `02-…` (see `brand/`).
 3. **No CoolerTags branding** in Platen docs. Legacy names only as historical evidence.
-4. **prior_work stays archaeology.** Collection reviews stay in `prior_work/docs/`. Link from `docs/legacy/`. If a review informs a decision, cite it; don’t fork the file into product/.
+4. **prior_work stays archaeology.** Collection reviews stay in `prior_work/docs/`. Keep them out of this repo. If a review informs a decision, cite it; don’t fork the file into product/.
 5. **Stubs at old paths.** If something moved, leave a short stub at the old path pointing here so channel links still work.
 6. **GitHub.** Docs ship with the app repo. Prefer editing on Mac under `platen/docs/` then commit/PR (or ask Quinn to sync).
 7. **Secrets.** Never put credentials, customer PII dumps, or raw price books with real accounts into docs.

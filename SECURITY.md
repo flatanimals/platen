@@ -16,7 +16,7 @@ We will acknowledge receipt and work with you on a fix and disclosure timeline.
 
 - Copy `.env.example` to `.env.local` — never commit `.env`, `.env.local`, or real credentials.
 - Demo seed logins in the README are for local/dev only; rotate anything that ever touches a shared environment.
-- Production uses Auth.js sessions, CSRF origin checks on mutating API routes, password rules, and tenant-scoped queries. See `docs/eng/deploy-plan.md` and Trust docs under `docs/trust/`.
+- Production uses Auth.js sessions, CSRF origin checks on mutating API routes, password rules, and tenant-scoped queries.
 
 ## Scope notes for researchers
 

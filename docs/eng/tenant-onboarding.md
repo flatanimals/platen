@@ -1,12 +1,12 @@
 # Tenant onboarding (invite-only soft launch)
 
-**Owner:** Ops · **Script:** `scripts/create-tenant.ts` (`npm run tenant:create`) · **Related:** [deploy-plan.md](deploy-plan.md), [smoke-check.md](smoke-check.md)
+**Owner:** Ops · **Script:** `scripts/create-tenant.ts` (`npm run tenant:create`) · **Related:** [smoke-check.md](smoke-check.md)
 
 During the soft launch Platen is **invite-only**. Self-serve signup is turned off by the app (see [Self-serve signup is off](#self-serve-signup-is-off-signup_enabled)) and there is no email code yet, so every tenant is created by hand with `npm run tenant:create`, and Fletch hands the owner their one-time password himself, out of band.
 
 ## Order of operations
 
-1. **Pilot gates first.** The restore drill (gate **G3**, [deploy-plan §10.5](deploy-plan.md#105-restore-drill-pilot-gate-g3-then-monthly)) must have passed, with the result logged, **before any real tenant's data goes in**. That includes the tenant's account row: don't run `tenant:create` against production until G3 is green. Migrations (G2) and the smoke check (G4) come before it too. After the **first** real tenant is created, run the drill once more so it is proven on real data (setup checklist §5.3).
+1. **Pilot gates first.** The restore drill (gate **G3**, the restore drill) must have passed, with the result logged, **before any real tenant's data goes in**. That includes the tenant's account row: don't run `tenant:create` against production until G3 is green. Migrations (G2) and the smoke check (G4) come before it too. After the **first** real tenant is created, run the drill once more so it is proven on real data (setup checklist §5.3).
 2. **Create the tenant** (needs DB access, the same migrate URL CI uses for `smoke:tenant`):
 
    ```sh
@@ -74,7 +74,7 @@ When signup is off:
 
 The signup route was the only code path that creates accounts or users; `tenant:create` and `smoke:tenant` are Ops scripts that write to the database directly and don't depend on the flag.
 
-Production sets `SIGNUP_ENABLED=false` explicitly ([deploy-plan §9](deploy-plan.md#9-secrets-and-env-vars)), though the default is already off. Don't set it to `true` during the soft launch.
+Production sets `SIGNUP_ENABLED=false` explicitly, though the default is already off. Don't set it to `true` during the soft launch.
 
 **Why the default depends on `NODE_ENV`:** production has to be safe without anyone remembering a variable, so a production build is off unless someone turns it on. Local `npm run dev` keeps the signup form working for development. CI e2e runs `npm run start` (production mode) with no `SIGNUP_ENABLED`, so CI tests the invite-only behaviour production ships with. No e2e test signs up (they all sign in as seeded demo tenants), so CI needed no workflow change. `e2e/signup-gate.spec.ts` checks the off state by default. To run e2e against a server with signup on (for example `npm run dev`), set `E2E_SIGNUP_ENABLED=true` for the Playwright runner.
 

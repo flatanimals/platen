@@ -97,7 +97,7 @@ Use the same `DATABASE_URL` as in your `.env.local` (`npm run db:migrate:local` 
 > npm run db:migrate
 > ```
 >
-> If the dry run reports the `accounts_skin_check` CHECK missing (`db:push` never creates it), add `--add-skin-check` to both commands. This works for DBs pushed before #99. A DB pushed from a newer schema already has the later migrations' columns, so `db:migrate` fails with `column "row_index" of relation "import_price_changes" already exists`. For a local dev DB, recreate it instead: `docker-compose down -v && docker-compose up -d`, then run `db:migrate` (and `db:seed`) as above. Why this is needed: [deploy plan §10.2, "Push-built DBs: mark before you migrate"](docs/eng/deploy-plan.md#102-migrate).
+> If the dry run reports the `accounts_skin_check` CHECK missing (`db:push` never creates it), add `--add-skin-check` to both commands. This works for DBs pushed before #99. A DB pushed from a newer schema already has the later migrations' columns, so `db:migrate` fails with `column "row_index" of relation "import_price_changes" already exists`. For a local dev DB, recreate it instead: `docker-compose down -v && docker-compose up -d`, then run `db:migrate` (and `db:seed`) as above.
 
 ### 5. Seed demo data (optional)
 
@@ -348,4 +348,4 @@ src/
 
 ## License
 
-Private - All rights reserved.
+[MIT](LICENSE)
