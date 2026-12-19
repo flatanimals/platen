@@ -22,6 +22,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "eval": "tsx evals/run.ts",
     "bench:pdf": "tsx scripts/bench-pdf.ts",
     "test:pdf-regression": "tsx scripts/test-pdf-regression.ts",
     "smoke": "tsx scripts/smoke-prod.ts",
