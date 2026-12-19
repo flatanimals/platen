@@ -36,7 +36,7 @@ async function main() {
   const { only, json } = parseArgs(process.argv.slice(2));
   const cases = only.size ? EVAL_CASES.filter((c) => only.has(c.id)) : EVAL_CASES;
   if (only.size && cases.length === 0) {
-    console.error(`No cases matched: ${[...only].join(", ")}`);
+    console.error(`No cases matched: ${Array.from(only).join(", ")}`);
     process.exit(2);
   }
 

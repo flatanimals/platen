@@ -58,8 +58,8 @@ function checkSkuFidelity(preview: Preview, expected: CaseExpectation): CheckRes
   }
   const got = new Set(preview.items.map((i) => i.sku.toLowerCase()));
   const want = new Set(expected.skus.map((s) => s.toLowerCase()));
-  const missing = [...want].filter((s) => !got.has(s));
-  const extra = [...got].filter((s) => !want.has(s));
+  const missing = Array.from(want).filter((s) => !got.has(s));
+  const extra = Array.from(got).filter((s) => !want.has(s));
   const reasons: string[] = [];
   if (missing.length) reasons.push(`dropped SKUs: ${missing.join(", ")}`);
   if (extra.length) reasons.push(`invented SKUs: ${extra.join(", ")}`);
