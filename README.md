@@ -9,6 +9,8 @@ SMB-first multi-tenant SaaS for retail shelf tags and POS print materials.
 - **Items catalog** - Manage products with name, SKU, price, and description
 - **Projects** - Create tag projects and attach items from your catalog
 - **PDF generation** - Generate print-ready shelf tags from any project
+- **Agent-ready MCP** - Local stdio MCP server over a typed Platen service layer (`npm run mcp`)
+- **Eval harness** - Deterministic CSV + tool-use evals (`npm run eval`) with no API keys required
 
 ## Catalog Hierarchy
 
@@ -224,6 +226,60 @@ See [docs/engineering/shopify-csv-import.md](docs/engineering/shopify-csv-import
 2. Click **Generate PDF**
 3. A PDF with shelf tags will download automatically
 
+## Agent interface (MCP)
+
+Platen exposes a typed service layer (`src/lib/platen/`) wrapped by a local **stdio MCP server**. Domain logic lives in the service; the MCP process is a thin transport adapter (so a future `--json` CLI can reuse the same layer).
+
+### Run the MCP server
+
+```bash
+npm run mcp
+```
+
+Requires `DATABASE_URL` for DB-backed tools. `validate_catalog_csv` is read-only and works without a database.
+
+### Tools
+
+| Tool | Purpose |
+|------|---------|
+| `validate_catalog_csv` | Parse + anomaly report for Platen-format CSV (no DB) |
+| `import_catalog_csv` | Tenant-scoped import; **`dryRun: true` by default** returns creates/updates/skips preview |
+| `search_catalog` | Tenant-scoped search over brands, packages, and items |
+| `create_tag_project` | Create a project and attach catalog items/quantities |
+| `generate_project_pdf` | Generate shelf-tag PDF via the existing Playwright pipeline |
+
+Every DB-backed tool requires `accountId` (tenant UUID). Errors are structured JSON (`code`, `message`, `field`, `hint`) so agents can self-correct.
+
+### Example MCP client config
+
+Cursor / Claude Desktop style (adjust the repo path):
+
+```json
+{
+  "mcpServers": {
+    "platen": {
+      "command": "npm",
+      "args": ["run", "mcp"],
+      "cwd": "/path/to/platen",
+      "env": {
+        "DATABASE_URL": "postgresql://platen:platen_dev_password@localhost:5432/platen"
+      }
+    }
+  }
+}
+```
+
+### Evals
+
+```bash
+npm run eval                 # CSV graders + MCP/tool-use suite
+npm run eval -- --suite csv
+npm run eval -- --suite tool-use
+npm run eval -- --list
+```
+
+See [evals/README.md](evals/README.md) for graders, golden cases, and the agent loop.
+
 ## Available Scripts
 
 | Command | Description |
@@ -232,6 +288,9 @@ See [docs/engineering/shopify-csv-import.md](docs/engineering/shopify-csv-import
 | `npm run build` | Build for production |
 | `npm run start` | Start production server |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run unit tests (Vitest) |
+| `npm run eval` | Run CSV + tool-use evals (no API keys / no DB required) |
+| `npm run mcp` | Start the local stdio MCP server |
 | `npm run db:migrate` | Apply migrations in `drizzle/` (needs `DATABASE_URL` set; `db:migrate:local` reads `.env.local`) |
 | `npm run db:baseline-mark` | Mark a DB built with `db:push` as at the baseline before its first `db:migrate` (`-- --dry-run` to check only) |
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` changes |
@@ -343,7 +402,11 @@ src/
 └── lib/
     ├── auth.ts            # Auth.js configuration
     ├── auth-types.ts      # TypeScript augmentations
-    └── pdf.ts             # PDF generation with Playwright
+    ├── pdf.ts             # PDF generation with Playwright
+    └── platen/            # Typed service layer (MCP / future CLI)
+├── mcp/
+│   └── server.ts          # stdio MCP server (`npm run mcp`)
+evals/                     # CSV + tool-use eval harness (`npm run eval`)
 ```
 
 ## License
