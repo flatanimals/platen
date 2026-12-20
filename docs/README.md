@@ -23,8 +23,10 @@ Internal operations, business, go-to-market, finance, product planning, brand, a
 - [Tenant onboarding](./eng/tenant-onboarding.md): invite-only tenant creation with `npm run tenant:create`
 - [Post-deploy smoke check](./eng/smoke-check.md): `npm run smoke`
 
-### Evals
-- [Catalog-import eval harness](../evals/README.md): golden cases, graders, and the eval-driven loop (`npm run eval`)
+### Evals & agents
+- [Eval harness](../evals/README.md): CSV graders + MCP/tool-use suite (`npm run eval`)
+- [README — Agent interface (MCP)](../README.md#agent-interface-mcp): `npm run mcp`, tool table, client config
+- [MCP server (engineering)](./engineering/mcp.md): architecture and safety defaults
 
 ## Security
 

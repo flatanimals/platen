@@ -1,6 +1,8 @@
-# Catalog import evals (starter harness)
+# Platen evals
 
-Foundation-first eval harness for Platen’s **real** Platen-format CSV importer (`src/lib/platen-csv.ts`, same parser the `/api/import` route uses). Built so humans and local coding agents (Pi, Cursor, etc.) can iterate against a single command until green.
+Foundation-first eval harness for Platen’s catalog CSV importer and agent-facing MCP tools. Built so humans and local coding agents can iterate against a single command until green.
+
+Fast, deterministic, and runnable **without** external API keys or a live database.
 
 ## Run
 
@@ -12,11 +14,14 @@ Useful flags:
 
 ```bash
 npm run eval -- --list
+npm run eval -- --suite csv
+npm run eval -- --suite tool-use
 npm run eval -- --case duplicate-skus
+npm run eval -- --case dry-run-safety
 npm run eval -- --json
 ```
 
-Optional LLM-as-a-judge (shelf-name rubric only; **not required** for CI or local green):
+Optional LLM-as-a-judge (CSV shelf-name rubric only; **not required** for CI or local green):
 
 ```bash
 EVAL_LLM_JUDGE=1 OPENAI_API_KEY=sk-... npm run eval
@@ -25,7 +30,9 @@ EVAL_LLM_JUDGE=1 OPENAI_API_KEY=sk-... npm run eval
 
 Without keys, the offline rubric still runs and the LLM step is skipped.
 
-## How the layers fit together
+## Suites
+
+### CSV import (`--suite csv`)
 
 ```
 golden CSV cases  →  real importer (previewPlatenCsv)
@@ -37,30 +44,40 @@ golden CSV cases  →  real importer (previewPlatenCsv)
                    optional LLM judge (flag + API key)
 ```
 
-1. **Golden dataset** (`evals/cases.ts`) — 15 synthetic beer-wholesale CSVs. Zero real customer data. Each case states expected SKUs, prices, duplicates, and error fields.
-2. **Deterministic graders** (`evals/graders/deterministic.ts`) — schema validity, no dropped/invented SKUs, price normalization, duplicate handling, UPC fidelity, package/brand fields.
-3. **Rubric grader** (`evals/graders/rubric.ts`) — shelf-tag name cleanliness via the same `itemIdentityLine` / `mapProjectItemToTagData` path PDF tags use. Heuristic scores always work offline; LLM is an optional hook.
+1. **Golden dataset** (`evals/cases.ts`) — synthetic beer-wholesale CSVs. Zero real customer data.
+2. **Deterministic graders** (`evals/graders/deterministic.ts`) — schema validity, SKU fidelity, prices, duplicates, UPC, packages.
+3. **Rubric grader** (`evals/graders/rubric.ts`) — shelf-tag name cleanliness; LLM optional.
+
+### Tool-use / MCP (`--suite tool-use`)
+
+In-process MCP client ↔ server over `InMemoryTransport`, backed by `MemoryPlatenStore` (no Postgres):
+
+| Case | What it checks |
+|------|----------------|
+| `tool-schemas` | Five tools listed with descriptions + input schemas (`dryRun`, `accountId`) |
+| `validate-messy-csv` | `validate_catalog_csv` on a messy distributor export |
+| `dry-run-safety` | `import_catalog_csv` defaults to `dryRun: true` and does not mutate |
+| `tenant-error-hints` | Structured `TENANT_MISMATCH` / invalid `accountId` with field + hint |
+| `multi-step-flow` | validate → import → search → create project → generate PDF (stubbed) |
 
 ## Adding a production bug as a permanent case
 
-1. Reproduce the bad CSV with **synthetic** brands/SKUs/UPCs (4-prefix local UPCs are fine).
-2. Append an `EvalCase` in `evals/cases.ts` with `expected` matching correct behavior (or today’s known-bad baseline if you’re measuring a bug).
+1. Reproduce with **synthetic** brands/SKUs/UPCs (4-prefix local UPCs are fine).
+2. Append a CSV `EvalCase` in `evals/cases.ts` or a tool-use case under `evals/tool-use/`.
 3. Run `npm run eval -- --case your-id` until you understand the failure.
-4. Fix the importer (usually `src/lib/platen-csv.ts` or `src/lib/price.ts`).
+4. Fix the service layer / parser / MCP adapter.
 5. Re-run `npm run eval` — keep the case forever so the bug can’t return.
 
 ## Agent loop
 
 ```text
-edit importer or case → npm run eval → read FAIL lines → fix → repeat until Score N/N
+edit service/MCP/case → npm run eval → read FAIL lines → fix → repeat until Score N/N
 ```
-
-Deterministic failures name the check (`sku_fidelity`, `prices`, …) and the mismatch. Rubric failures name the SKU and criterion.
 
 ## What this harness does *not* cover yet
 
 - Shopify CSV path (use `src/lib/shopify-csv.test.ts` / e2e for now)
-- DB upsert / tenant isolation (API + `*.db.test.ts`)
-- PDF pixel layout (see `npm run test:pdf-regression`)
+- Live Postgres upsert / isolation (API + `*.db.test.ts`)
+- Real Playwright PDF pixels (see `npm run test:pdf-regression`; tool-use PDF is stubbed)
 
-Was/Now promo columns on Platen CSV are intentionally **ignored** today (case `was-now-extra-columns`); compare-at storage exists on the Shopify path, tag rendering is on hold.
+Was/Now promo columns on Platen CSV are intentionally **ignored** today (case `was-now-extra-columns`).

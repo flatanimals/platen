@@ -22,6 +22,7 @@ import {
   type PlatenParsedRow as ParsedRow,
   type PlatenValidationError as ValidationError,
 } from "@/lib/platen-csv";
+import { performPlatenImportTx } from "@/lib/platen/store";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -209,9 +210,29 @@ export async function POST(request: NextRequest) {
         if (errors.length > 0) {
           return validationFailedResponse(errors);
         }
-        const outcome = await runImportTransaction((tx, progress) =>
-          performImport(tx, progress, accountId, rows, file.name)
-        );
+        const outcome = await runImportTransaction(async (tx, progress) => {
+          const applied = await performPlatenImportTx(
+            tx,
+            accountId,
+            rows,
+            file.name,
+            progress
+          );
+          const result: ImportResult = {
+            brands: applied.counts.brands,
+            packages: applied.counts.packages,
+            items: {
+              created: applied.counts.items.created,
+              updated: applied.counts.items.updated,
+              pricesChanged: applied.counts.items.pricesChanged,
+            },
+            errors: [],
+            totalRows: applied.totalRows,
+            importId: applied.importId,
+            priceChanges: applied.priceChanges,
+          };
+          return result;
+        });
         if (!outcome.ok) {
           return outcome.response;
         }
@@ -666,233 +687,6 @@ async function performShopifyImport(
   result.importId = await recordImportRun(tx, {
     accountId,
     format: "shopify",
-    fileName,
-    created: result.items.created,
-    updated: result.items.updated,
-    priceChanges,
-    newItems,
-  });
-
-  return result;
-}
-
-async function performImport(
-  tx: Tx,
-  progress: { rowNumber: number },
-  accountId: string,
-  rows: ParsedRow[],
-  fileName?: string
-): Promise<ImportResult> {
-  const result: ImportResult = {
-    brands: { created: 0, updated: 0 },
-    packages: { created: 0, updated: 0 },
-    items: { created: 0, updated: 0, pricesChanged: 0 },
-    errors: [],
-    totalRows: rows.length,
-    priceChanges: [],
-  };
-
-  const priceChanges: PriceChange[] = [];
-  const newItems: { itemId: string; price: string; rowIndex: number }[] = [];
-  const validRows = rows.filter((r) => r.errors.length === 0 && r.duplicateOfRow === undefined);
-
-  const brandCache = new Map<string, string>();
-  const packageCache = new Map<string, string>();
-
-  const existingBrands = await tx.query.brands.findMany({
-    where: eq(brands.accountId, accountId),
-  });
-  // Summary counts (#import summary): a brand/package counts as "updated" at
-  // most once per import, only if it existed before this import and a field
-  // really changed. One created earlier in this same import never counts as
-  // updated, even when a later row adds a description.
-  const brandFields = new Map<string, { description: string | null; manufacturerName: string | null }>();
-  const packageFields = new Map<string, { size: string | null; unit: string | null; description: string | null }>();
-  const createdBrandIds = new Set<string>();
-  const updatedBrandIds = new Set<string>();
-  const createdPackageIds = new Set<string>();
-  const updatedPackageIds = new Set<string>();
-
-  for (const b of existingBrands) {
-    brandCache.set(b.name.toLowerCase().trim(), b.id);
-    brandFields.set(b.id, { description: b.description, manufacturerName: b.manufacturerName });
-  }
-
-  const existingPackages = await tx.query.packages.findMany({
-    where: eq(packages.accountId, accountId),
-  });
-  for (const p of existingPackages) {
-    packageCache.set(`${p.brandId}|${p.name.toLowerCase().trim()}`, p.id);
-    packageFields.set(p.id, { size: p.size, unit: p.unit, description: p.description });
-  }
-
-  const existingItems = await tx.query.items.findMany({
-    where: eq(items.accountId, accountId),
-  });
-  const itemCache = new Map<string, { id: string; price: string }>();
-  for (const item of existingItems) {
-    itemCache.set(item.sku.toLowerCase().trim(), { id: item.id, price: item.price });
-  }
-
-  for (const row of validRows) {
-    progress.rowNumber = row.rowNumber;
-    const { raw, hasBrand, hasPackage, hasItem } = row;
-
-    let brandId: string | null = null;
-    let packageId: string | null = null;
-
-    if (hasBrand) {
-      const brandNameLower = raw.brand_name.trim().toLowerCase();
-      const existingBrandId = brandCache.get(brandNameLower);
-
-      if (existingBrandId) {
-        const current = brandFields.get(existingBrandId) ?? { description: null, manufacturerName: null };
-        const updateData: { description?: string; manufacturerName?: string } = {};
-        const description = raw.brand_description.trim();
-        const manufacturerName = raw.manufacturer_name.trim();
-        if (description && description !== current.description) updateData.description = description;
-        if (manufacturerName && manufacturerName !== current.manufacturerName) {
-          updateData.manufacturerName = manufacturerName;
-        }
-        if (Object.keys(updateData).length > 0) {
-          await tx
-            .update(brands)
-            .set({ ...updateData, updatedAt: new Date() })
-            .where(and(eq(brands.id, existingBrandId), eq(brands.accountId, accountId)));
-          brandFields.set(existingBrandId, { ...current, ...updateData });
-          if (!createdBrandIds.has(existingBrandId)) updatedBrandIds.add(existingBrandId);
-        }
-        brandId = existingBrandId;
-      } else {
-        const [newBrand] = await tx
-          .insert(brands)
-          .values({
-            accountId,
-            name: raw.brand_name.trim(),
-            description: raw.brand_description.trim() || null,
-            manufacturerName: raw.manufacturer_name.trim() || null,
-          })
-          .returning();
-        brandId = newBrand.id;
-        brandCache.set(brandNameLower, brandId);
-        brandFields.set(brandId, {
-          description: raw.brand_description.trim() || null,
-          manufacturerName: raw.manufacturer_name.trim() || null,
-        });
-        createdBrandIds.add(brandId);
-        result.brands.created++;
-      }
-    }
-
-    if (hasPackage && brandId) {
-      const packageKey = `${brandId}|${raw.package_name.trim().toLowerCase()}`;
-      const existingPackageId = packageCache.get(packageKey);
-
-      if (existingPackageId) {
-        const current = packageFields.get(existingPackageId) ?? { size: null, unit: null, description: null };
-        const updateData: { size?: string; unit?: string; description?: string } = {};
-        const size = raw.package_size.trim();
-        const unit = raw.package_unit.trim();
-        const description = raw.package_description.trim();
-        if (size && size !== current.size) updateData.size = size;
-        if (unit && unit !== current.unit) updateData.unit = unit;
-        if (description && description !== current.description) updateData.description = description;
-        if (Object.keys(updateData).length > 0) {
-          await tx
-            .update(packages)
-            .set({ ...updateData, updatedAt: new Date() })
-            .where(and(eq(packages.id, existingPackageId), eq(packages.accountId, accountId)));
-          packageFields.set(existingPackageId, { ...current, ...updateData });
-          if (!createdPackageIds.has(existingPackageId)) updatedPackageIds.add(existingPackageId);
-        }
-        packageId = existingPackageId;
-      } else {
-        const [newPackage] = await tx
-          .insert(packages)
-          .values({
-            accountId,
-            brandId,
-            name: raw.package_name.trim(),
-            size: raw.package_size.trim() || null,
-            unit: raw.package_unit.trim() || null,
-            description: raw.package_description.trim() || null,
-          })
-          .returning();
-        packageId = newPackage.id;
-        packageCache.set(packageKey, packageId);
-        packageFields.set(packageId, {
-          size: raw.package_size.trim() || null,
-          unit: raw.package_unit.trim() || null,
-          description: raw.package_description.trim() || null,
-        });
-        createdPackageIds.add(packageId);
-        result.packages.created++;
-      }
-    }
-
-    if (hasItem) {
-      const skuLower = raw.item_sku.trim().toLowerCase();
-      const existingItem = itemCache.get(skuLower);
-
-      if (existingItem) {
-        const oldPrice = parseFloat(existingItem.price).toFixed(2);
-        const newPrice = parseFloat(raw.item_price.trim()).toFixed(2);
-        const priceChanged = oldPrice !== newPrice;
-
-        await tx
-          .update(items)
-          .set({
-            name: raw.item_name.trim(),
-            price: raw.item_price.trim(),
-            upc: raw.item_upc.trim() || null,
-            description: raw.item_description.trim() || null,
-            externalId: raw.item_external_id.trim() || null,
-            packageId: packageId,
-            updatedAt: new Date(),
-          })
-          .where(and(eq(items.id, existingItem.id), eq(items.accountId, accountId)));
-        result.items.updated++;
-        if (priceChanged) {
-          result.items.pricesChanged++;
-          priceChanges.push({
-            itemId: existingItem.id,
-            oldPrice,
-            newPrice,
-            rowIndex: row.rowNumber,
-          });
-        }
-      } else {
-        const [newItem] = await tx
-          .insert(items)
-          .values({
-            accountId,
-            name: raw.item_name.trim(),
-            sku: raw.item_sku.trim(),
-            price: raw.item_price.trim(),
-            upc: raw.item_upc.trim() || null,
-            description: raw.item_description.trim() || null,
-            externalId: raw.item_external_id.trim() || null,
-            packageId: packageId,
-          })
-          .returning();
-        itemCache.set(skuLower, { id: newItem.id, price: raw.item_price.trim() });
-        newItems.push({ itemId: newItem.id, price: raw.item_price.trim(), rowIndex: row.rowNumber });
-        result.items.created++;
-      }
-    }
-  }
-
-  progress.rowNumber = 0;
-  result.brands.updated = updatedBrandIds.size;
-  result.packages.updated = updatedPackageIds.size;
-  result.priceChanges = priceChanges;
-
-  // Every run is recorded (#55 history), and the tenant keeps its newest
-  // IMPORT_RETENTION runs. importId is only returned when there is something
-  // to review, so the result screen links to Print changed only then.
-  result.importId = await recordImportRun(tx, {
-    accountId,
-    format: "platen",
     fileName,
     created: result.items.created,
     updated: result.items.updated,
